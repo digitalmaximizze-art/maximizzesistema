@@ -414,6 +414,43 @@
   .price-input { width: 112px; }
   .inline-note { font-size: 12px; color: var(--text-400); }
 
+  /* ---------- Agentes e aprovacao de posts ---------- */
+  .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; }
+  .ap-card { overflow: hidden; min-width: 0; }
+  .ap-media { background: var(--bg-900); position: relative; }
+  .ap-media-empty { padding: 28px 16px; text-align: center; font-size: 12.5px; color: var(--text-400); }
+  .ap-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--bg-600) transparent; }
+  .ap-item { flex: 0 0 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; min-height: 180px; }
+  .ap-item img, video.ap-item { width: 100%; max-height: 460px; object-fit: contain; display: block; }
+  .ap-count { font-size: 11.5px; color: var(--text-400); text-align: center; padding: 6px; }
+  .ap-body { padding: 14px 16px 16px; }
+  .ap-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .ap-body h3 { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin-top: 8px; line-height: 1.35; overflow-wrap: anywhere; }
+  .ap-meta { font-size: 12.5px; color: var(--text-400); margin-top: 4px; }
+  .ap-note { font-size: 12.5px; line-height: 1.45; color: var(--text-200); background: var(--bg-800); border-radius: 6px; padding: 8px 10px; margin-top: 10px; overflow-wrap: anywhere; }
+  .ap-note.yellow { background: var(--warning-glow); }
+  .ap-note.red { background: var(--alert-glow); }
+  .ap-strategy { font-size: 12.5px; line-height: 1.45; color: var(--text-300); margin-top: 10px; }
+  .ap-caption { margin-top: 10px; font-size: 13px; }
+  .ap-caption summary { cursor: pointer; color: var(--text-300); font-size: 12.5px; padding: 4px 0; }
+  .ap-caption > div { color: var(--text-200); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+  .ap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .ap-actions > .btn-primary, .ap-actions > .btn-ghost { flex: 1 1 120px; }
+  .ap-edit { margin-top: 0; min-height: 34px; }
+  .ap-empty { font-size: 13px; color: var(--text-400); }
+  .modal-box .ap-card { border: 0; box-shadow: none; padding: 0; background: none; max-height: none; overflow: visible; }
+  .modal-box .ap-body { padding: 14px 0 0; }
+  .ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; align-items: start; }
+  .ag-card { padding: 16px; min-width: 0; }
+  .ag-kpi { text-align: left; color: inherit; font: inherit; }
+  .ag-kpi:disabled { cursor: default; }
+  .ag-kpi:not(:disabled):hover { border-color: var(--accent); }
+  .ag-desc { font-size: 12.5px; line-height: 1.45; color: var(--text-300); margin: 6px 0 10px; }
+  .ag-line { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 3px 0; }
+  .ag-line span:first-child { color: var(--text-400); }
+  .ag-line span:last-child { text-align: right; }
+  .ag-summary { font-size: 12.5px; line-height: 1.45; color: var(--text-200); border-top: 1px solid var(--bg-800); margin-top: 8px; padding-top: 8px; overflow-wrap: anywhere; }
+
   /* ---------- Kanban ---------- */
   .kanban-wrap { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; }
   .kanban-col { flex: 0 0 250px; }
@@ -717,6 +754,7 @@ const ICONS = {
   "alert-triangle": '<path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/>',
   "user-x": '<circle cx="10" cy="8.3" r="3.6"/><path d="M3 20c0-4 3-6.7 7-6.7s7 2.7 7 6.7"/><line x1="17" y1="7" x2="21.5" y2="11.5"/><line x1="21.5" y1="7" x2="17" y2="11.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 16,14"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="2.5"/><line x1="12" y1="4" x2="12" y2="8"/><circle cx="12" cy="3.2" r="1.2"/><circle cx="9" cy="13.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1" fill="currentColor" stroke="none"/><line x1="9.5" y1="17" x2="14.5" y2="17"/>',
   "check-circle": '<circle cx="12" cy="12" r="9"/><polyline points="7.5,12.5 10.5,15.5 16.5,9"/>',
   trash: '<path d="M4 7h16"/><path d="M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7"/><path d="M6.5 7l1 13a1 1 0 0 0 1 1h7l1-13"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
 };
@@ -749,6 +787,7 @@ const NAV = [
     { id: "tarefas", label: "Tarefas", icon: "kanban" },
     { id: "conteudo", label: "Conteúdo", icon: "image" },
     { id: "calendario", label: "Calendário", icon: "calendar" },
+    { id: "agentes", label: "Agentes", icon: "bot" },
   ]},
   { group: "Gestão", items: [
     { id: "relatorios", label: "Relatórios", icon: "clipboard-list" },
@@ -871,10 +910,11 @@ const ROLE_VIEWS = {
   Colaborador: ["tarefas", "projetos", "conteudo", "calendario"],
 };
 
-const POST_STATUS_ORDER = ["IDEIA", "PRODUCAO", "APROVACAO", "AJUSTES", "APROVADO", "AGENDADO", "PUBLICADO"];
+const POST_STATUS_ORDER = ["IDEIA", "PRODUCAO", "MATERIAL", "APROVACAO", "AJUSTES", "APROVADO", "AGENDADO", "PUBLICADO"];
 const POST_STATUS = {
   IDEIA: { label: "Ideia", chip: "", cls: "badge-gray" },
   PRODUCAO: { label: "Em produção", chip: "", cls: "badge-blue" },
+  MATERIAL: { label: "Falta material", chip: "st-yellow", cls: "badge-yellow" },
   APROVACAO: { label: "Em aprovação", chip: "st-yellow", cls: "badge-yellow" },
   AJUSTES: { label: "Ajustes", chip: "st-red", cls: "badge-red" },
   APROVADO: { label: "Aprovado", chip: "st-green", cls: "badge-green" },
@@ -1204,10 +1244,12 @@ let SAVE_CHAIN = Promise.resolve(true);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 async function fetchData() {
+  const agentInfo = fetchAgentInfo().catch(() => ({ state: "error", agents: [], runs: [], brands: [] }));
   const results = await Promise.all(
     TABLE_ORDER.map(([, table]) => sb.from(table).select("*").order("created_at", { ascending: true }))
   );
   const data = {};
+  data.agentInfo = await agentInfo;
   TABLE_ORDER.forEach(([key], i) => {
     const { data: rows, error } = results[i];
     if (error) throw new Error(key + ": " + error.message);
@@ -1431,6 +1473,7 @@ async function refreshFromServer() {
     // Se alguem comecou a editar ou salvar durante a busca, descarta a leitura.
     if (seq !== SAVE_SEQ || SYNC_ERRORS.length || document.getElementById("modal-overlay").classList.contains("open")) return;
     if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    const postsBefore = DATA.contentPosts;
     DATA = fresh;
     LAST_SYNCED = clone(fresh);
     await syncRecurringCharges();
@@ -1439,7 +1482,9 @@ async function refreshFromServer() {
       const top = content.scrollTop;
       await renderView(currentView);
       content.scrollTop = top;
+      announceNewPosts(postsBefore);
     }
+    return true; // atualizado (quem chama tenta de novo se nao foi possivel)
   } catch (e) {
     console.warn("Atualização automática falhou:", e);
   } finally { REFRESHING = false; }
@@ -1592,6 +1637,8 @@ document.getElementById("gate-logout").addEventListener("click", async () => {
 
 function leaveApp() {
   clearInterval(REFRESH_TIMER);
+  stopRealtime();
+  MEDIA_URLS.clear();
   DATA = null; LAST_SYNCED = null; CURRENT_ROLE = null;
   setSyncErrors([]);
   currentView = "dashboard";
@@ -1662,6 +1709,7 @@ async function enterApp(email) {
   startNavHistory();
   clearInterval(REFRESH_TIMER);
   REFRESH_TIMER = setInterval(refreshFromServer, 120000);
+  startRealtime();
 }
 
 // ===========================================================================
@@ -1753,7 +1801,7 @@ function searchEverything(term) {
   DATA.employees.filter(e => hit(e.name)).forEach(e => add("colaboradores", e.name, "Colaborador", () => { currentEmployeeId = e.id; employeeDetailTab = "info"; renderView("colaborador-detail"); }));
   DATA.projects.filter(p => hit(p.name)).forEach(p => add("projetos", p.name, "Projeto · " + clientName(p.clientId), () => renderView("projetos")));
   DATA.tasks.filter(t => hit(t.title)).forEach(t => add("tarefas", t.title, "Tarefa · " + clientName(t.clientId), () => renderView("tarefas")));
-  DATA.contentPosts.filter(p => hit(p.title)).forEach(p => add("conteudo", p.title, "Post · " + clientName(p.clientId), () => { renderView("conteudo"); openPostModal(p); }));
+  DATA.contentPosts.filter(p => hit(p.title)).forEach(p => add("conteudo", p.title, "Post · " + postOwner(p), () => { renderView("conteudo"); openPostModal(p); }));
   DATA.services.filter(s => hit(s.name, s.category)).forEach(s => add("precos", s.name, "Serviço · " + fmtBRL(s.basePrice), () => renderView("precos")));
   DATA.budgets.filter(b => hit(String(b.number), clientName(b.clientId), b.prospectName)).forEach(b => add("orcamentos", "Orçamento #" + b.number, clientName(b.clientId) || b.prospectName || "", () => { currentBudgetId = b.id; renderView("orcamento-detail"); }));
   DATA.contracts.filter(c => hit(c.servicesDescription, clientName(c.clientId))).forEach(c => add("contratos", "Contrato · " + clientName(c.clientId), c.servicesDescription || "", () => renderView("contratos")));
@@ -1925,6 +1973,7 @@ async function renderViewContent(view) {
   if (view === "projetos") { content.innerHTML = renderProjetos(); attachProjetosEvents(); return; }
   if (view === "tarefas") { content.innerHTML = renderTarefas(); attachTarefasEvents(); return; }
   if (view === "conteudo") { content.innerHTML = renderConteudo(); attachConteudoEvents(); return; }
+  if (view === "agentes") { content.innerHTML = renderAgentes(); attachAgentesEvents(); return; }
   if (view === "calendario") { content.innerHTML = renderCalendario(); attachCalendarioEvents(); return; }
   if (view === "leads") { content.innerHTML = renderLeads(); attachLeadsEvents(); return; }
   if (view === "contratos") { content.innerHTML = renderContratos(); attachContratosEvents(); return; }
@@ -2018,6 +2067,7 @@ function renderDashboard() {
     <div class="kpi-grid">
       ${canView("leads") ? kpi("Leads para retornar", op.leadsDue.length, "target", false) : ""}
       ${canView("conteudo") ? kpi("Posts em aprovação", op.postsApproval.length, "image", false) : ""}
+      ${canView("conteudo") && DATA.agentInfo.state !== "missing" ? kpi("Posts sem material", postsMissingMaterial().length, "alert-triangle", false) : ""}
       ${canView("tarefas") ? kpi("Tarefas atrasadas", op.lateTasks.length, "alert-triangle", false) : ""}
       ${seesTeam ? kpi("Vagas na equipe", op.capacity.freeSlots + " cliente(s)", "users", false) : ""}
     </div>
@@ -4600,7 +4650,8 @@ function computeAlerts() {
 
   const opSnap = operationSnapshot();
   if (opSnap.leadsDue.length) alerts.push({ label: opSnap.leadsDue.length + " lead(s) para retornar hoje ou em atraso", view: "leads" });
-  if (opSnap.postsApproval.length) alerts.push({ label: opSnap.postsApproval.length + " post(s) aguardando aprovação", view: "conteudo" });
+  if (opSnap.postsApproval.length) alerts.push({ label: opSnap.postsApproval.length + " post(s) aguardando aprovação", view: "conteudo", mode: postsToApprove().length ? "aprovar" : null });
+  postsMissingMaterial().forEach(p => alerts.push({ label: "Falta material: " + postOwner(p) + ", " + shortDate(p.publishDate) + (p.missingNote ? " (" + p.missingNote + ")" : ""), view: "conteudo", mode: p.agentKey ? "aprovar" : null }));
   if (canView("colaboradores") && opSnap.capacity.overloaded.length) alerts.push({ label: opSnap.capacity.overloaded.length + " pessoa(s) acima do limite de clientes", view: "colaboradores" });
   const postsSoon = DATA.contentPosts.filter(p => p.publishDate && p.publishDate >= localToday() && parseDate(p.publishDate) <= in5days && !["APROVADO", "AGENDADO", "PUBLICADO"].includes(p.status));
   if (postsSoon.length) alerts.push({ label: postsSoon.length + " post(s) com data próxima ainda sem aprovação", view: "conteudo" });
@@ -4651,11 +4702,11 @@ function renderBell() {
   dropdown.innerHTML = `
     <div class="panel" style="padding:14px;max-height:340px;overflow-y:auto;">
       <div style="font-size:12.5px;font-weight:600;margin-bottom:10px;">Alertas</div>
-      ${alerts.length ? alerts.map(a => `<div class="row-link" data-alert-goto="${a.view}" style="display:block;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--bg-800);">${escapeHtml(a.label)}</div>`).join("") : '<p style="font-size:12.5px;color:var(--text-500);">Nenhum alerta no momento.</p>'}
+      ${alerts.length ? alerts.map(a => `<div class="row-link" data-alert-goto="${a.view}" data-alert-mode="${a.mode || ""}" style="display:block;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--bg-800);">${escapeHtml(a.label)}</div>`).join("") : '<p style="font-size:12.5px;color:var(--text-500);">Nenhum alerta no momento.</p>'}
     </div>
   `;
   dropdown.querySelectorAll("[data-alert-goto]").forEach(el => {
-    el.addEventListener("click", () => { notificationsOpen = false; dropdown.style.display = "none"; renderView(el.dataset.alertGoto); });
+    el.addEventListener("click", () => { notificationsOpen = false; dropdown.style.display = "none"; if (el.dataset.alertMode) { contentMode = el.dataset.alertMode; contentClientFilter = ""; } renderView(el.dataset.alertGoto); });
   });
 }
 
@@ -4890,11 +4941,11 @@ function postFormHtml(post, presetDate) {
   return `
     <div class="form-grid">
       <div class="field full"><label>Título *</label><input type="text" id="pf2-title" value="${val(p.title)}" /></div>
-      <div class="field"><label>Cliente *</label><select id="pf2-clientId"><option value="">--</option>${clientOptions}</select></div>
+      <div class="field"><label>Cliente *</label><select id="pf2-clientId" ${p.agentKey ? "disabled" : ""}><option value="">${p.agentKey ? escapeHtml(p.brandName || "--") : "--"}</option>${clientOptions}</select></div>
       <div class="field"><label>Data de publicação</label><input type="date" id="pf2-publishDate" value="${val(p.publishDate || presetDate)}" /></div>
       <div class="field"><label>Formato</label><select id="pf2-format">${opt(POST_FORMATS, p.format)}</select></div>
       <div class="field"><label>Canal</label><select id="pf2-channel">${opt(POST_CHANNELS, p.channel)}</select></div>
-      <div class="field"><label>Status</label><select id="pf2-status">${POST_STATUS_ORDER.map(s => `<option value="${s}" ${(p.status || "IDEIA") === s ? "selected" : ""}>${POST_STATUS[s].label}</option>`).join("")}</select></div>
+      <div class="field"><label>Status</label><select id="pf2-status" ${p.agentKey ? "disabled" : ""}>${postStatuses().map(s => `<option value="${s}" ${(p.status || "IDEIA") === s ? "selected" : ""}>${POST_STATUS[s].label}</option>`).join("")}</select></div>
       <div class="field"><label>Responsável</label><select id="pf2-responsibleId" ${isCollaborator() ? "disabled" : ""}><option value="">--</option>${respOptions}</select></div>
       <div class="field full"><label>Legenda</label><textarea id="pf2-caption">${val(p.caption)}</textarea></div>
       <div class="field full"><label>Link da arte ou do vídeo</label><input type="url" id="pf2-mediaUrl" placeholder="https://..." value="${val(p.mediaUrl)}" /></div>
@@ -4903,11 +4954,13 @@ function postFormHtml(post, presetDate) {
   `;
 }
 
-function openPostModal(post, presetDate) {
+function openPostModal(post, presetDate, edit) {
+  if (post && post.agentKey && !edit) { openAgentPost(post); return; }
   const isNew = !post;
+  const fromAgent = !!(post && post.agentKey);
   const link = post && safeUrl(post.mediaUrl);
   openModal(isNew ? "Novo post" : "Editar post", postFormHtml(post, presetDate), `
-    ${!isNew && !isCollaborator() ? `<button class="btn-danger-outline" id="post-delete" type="button" style="margin-right:auto;">Excluir</button>` : ""}
+    ${!isNew && !fromAgent && !isCollaborator() ? `<button class="btn-danger-outline" id="post-delete" type="button" style="margin-right:auto;">Excluir</button>` : ""}
     ${link ? `<a class="btn-ghost" href="${escapeHtml(link)}" target="_blank" rel="noopener">Abrir arte</a>` : ""}
     <button class="btn-ghost" id="modal-cancel" type="button">Cancelar</button>
     <button class="btn-primary" id="modal-save" type="button">Salvar post</button>
@@ -4921,7 +4974,7 @@ function openPostModal(post, presetDate) {
       caption: v("pf2-caption"), mediaUrl: v("pf2-mediaUrl"), notes: v("pf2-notes"),
     };
     if (!values.title) { showToast("Informe o título do post."); return; }
-    if (!values.clientId) { showToast("Escolha o cliente."); return; }
+    if (!values.clientId && !fromAgent) { showToast("Escolha o cliente."); return; }
     if (isCollaborator() && !values.responsibleId) { showToast("Seu e-mail não está ligado a um colaborador. Fale com o administrador."); return; }
     if (values.mediaUrl && !safeUrl(values.mediaUrl)) { showToast("O link precisa começar com https://"); return; }
     if (isNew) DATA.contentPosts.push({ id: uid(), ...values, isDemo: false });
@@ -4945,7 +4998,6 @@ function openPostModal(post, presetDate) {
 
 function renderConteudo() {
   const posts = DATA.contentPosts.filter(p => !contentClientFilter || p.clientId === contentClientFilter);
-  const clientName = (id) => (DATA.clients.find(c => c.id === id) || {}).companyName || "-";
   const respName = (id) => (DATA.employees.find(e => e.id === id) || {}).name || "Sem responsável";
 
   const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + contentMonthOffset);
@@ -4962,7 +5014,7 @@ function renderConteudo() {
     for (let d = 1; d <= days; d++) {
       const dateStr = monthKey + "-" + pad2(d);
       const dayPosts = posts.filter(p => p.publishDate === dateStr);
-      const chips = dayPosts.map(p => `<button class="post-chip ${POST_STATUS[p.status] ? POST_STATUS[p.status].chip : ""}" data-open-post="${p.id}" type="button" title="${escapeHtml(clientName(p.clientId) + ": " + p.title)}">${contentClientFilter ? "" : escapeHtml(clientName(p.clientId)) + ": "}${escapeHtml(p.title)}</button>`).join("");
+      const chips = dayPosts.map(p => `<button class="post-chip ${POST_STATUS[p.status] ? POST_STATUS[p.status].chip : ""}" data-open-post="${p.id}" type="button" title="${escapeHtml(postOwner(p) + ": " + p.title)}">${contentClientFilter ? "" : escapeHtml(postOwner(p)) + ": "}${escapeHtml(p.title)}</button>`).join("");
       cells += `<div class="cal-cell ${dateStr === today ? "today" : ""} ${dayPosts.length ? "has-events" : ""}"><div class="cal-day-num"><button class="cal-day-add" data-new-post-date="${dateStr}" type="button" aria-label="Novo post em ${pad2(d)}/${pad2(month + 1)}">${pad2(d)}<span class="cal-m">/${pad2(month + 1)}</span></button></div>${chips}</div>`;
     }
     const noDate = posts.filter(p => !p.publishDate);
@@ -4979,24 +5031,27 @@ function renderConteudo() {
         ${cells}
       </div>
       ${monthCount ? "" : `<p style="font-size:13px;color:var(--text-400);margin-top:12px;">Nenhum post com data neste mês. Toque em + Novo post para começar.</p>`}
-      ${noDate.length ? `<div class="panel followup-panel" style="margin-top:16px;"><div class="section-label" style="margin-top:0;">Sem data (${noDate.length})</div>${noDate.map(p => `<div class="followup-row"><div class="grow"><button class="text-btn" data-open-post="${p.id}" type="button">${escapeHtml(p.title)}</button> <span style="font-size:12px;color:var(--text-400);">${escapeHtml(clientName(p.clientId))}</span></div></div>`).join("")}</div>` : ""}
+      ${noDate.length ? `<div class="panel followup-panel" style="margin-top:16px;"><div class="section-label" style="margin-top:0;">Sem data (${noDate.length})</div>${noDate.map(p => `<div class="followup-row"><div class="grow"><button class="text-btn" data-open-post="${p.id}" type="button">${escapeHtml(p.title)}</button> <span style="font-size:12px;color:var(--text-400);">${escapeHtml(postOwner(p))}</span></div></div>`).join("")}</div>` : ""}
     `;
+  } else if (contentMode === "aprovar") {
+    body = renderAprovar();
   } else {
-    body = `<div class="kanban-wrap">${POST_STATUS_ORDER.map(status => {
+    const statuses = postStatuses();
+    body = `<div class="kanban-wrap">${statuses.map(status => {
       const list = posts.filter(p => p.status === status).sort((a, b) => (a.publishDate || "9").localeCompare(b.publishDate || "9"));
-      const idx = POST_STATUS_ORDER.indexOf(status);
+      const idx = statuses.indexOf(status);
       return `
         <div class="kanban-col">
           <div class="kanban-col-head"><span class="kanban-col-title">${POST_STATUS[status].label}</span><span class="kanban-col-count">${list.length}</span></div>
           <div class="kanban-cards">${list.map(p => `
             <div class="panel task-card">
               <div class="task-title"><button class="text-btn" data-open-post="${p.id}" type="button">${escapeHtml(p.title)}</button></div>
-              <div class="task-meta-row"><span>${escapeHtml(clientName(p.clientId))}</span><span>${escapeHtml(p.format || "")}</span></div>
+              <div class="task-meta-row"><span>${escapeHtml(postOwner(p))}</span><span>${escapeHtml(p.format || "")}</span></div>
               <div class="task-meta-row" style="margin-bottom:0;"><span>${escapeHtml(respName(p.responsibleId))}</span><span>${fmtDate(p.publishDate)}</span></div>
-              <div class="task-move-row">
+              ${p.agentKey ? "" : `<div class="task-move-row">
                 <button class="task-move-btn" data-move-post="${p.id}" data-dir="-1" type="button" ${idx === 0 ? "disabled" : ""}>&larr; Voltar</button>
-                <button class="task-move-btn" data-move-post="${p.id}" data-dir="1" type="button" ${idx === POST_STATUS_ORDER.length - 1 ? "disabled" : ""}>Avançar &rarr;</button>
-              </div>
+                <button class="task-move-btn" data-move-post="${p.id}" data-dir="1" type="button" ${idx === statuses.length - 1 ? "disabled" : ""}>Avançar &rarr;</button>
+              </div>`}
             </div>`).join("")}</div>
         </div>`;
     }).join("")}</div>`;
@@ -5011,6 +5066,7 @@ function renderConteudo() {
       <button class="btn-primary" id="btn-new-post" type="button">+ Novo post</button>
     </div>
     <div class="toolbar">
+      ${DATA.agentInfo.state !== "missing" ? `<button class="filter-chip ${contentMode === "aprovar" ? "active" : ""}" data-content-mode="aprovar" type="button">Aprovar (${postsToApprove().length})</button>` : ""}
       <button class="filter-chip ${contentMode === "calendario" ? "active" : ""}" data-content-mode="calendario" type="button">Calendário</button>
       <button class="filter-chip ${contentMode === "quadro" ? "active" : ""}" data-content-mode="quadro" type="button">Quadro</button>
       <select id="content-client" aria-label="Filtrar por cliente" style="width:auto;max-width:240px;">
@@ -5024,6 +5080,7 @@ function renderConteudo() {
 
 function attachConteudoEvents() {
   document.getElementById("btn-new-post").addEventListener("click", () => openPostModal(null));
+  attachAgentPostEvents(document.getElementById("content"));
   document.getElementById("content-client").addEventListener("change", (e) => { contentClientFilter = e.target.value; renderView("conteudo"); });
   document.querySelectorAll("[data-content-mode]").forEach(b => b.addEventListener("click", () => { contentMode = b.dataset.contentMode; renderView("conteudo"); }));
   document.querySelectorAll("[data-open-post]").forEach(b => b.addEventListener("click", () => openPostModal(DATA.contentPosts.find(p => p.id === b.dataset.openPost))));
@@ -5035,13 +5092,311 @@ function attachConteudoEvents() {
   document.querySelectorAll("[data-move-post]").forEach(btn => {
     btn.addEventListener("click", async () => {
       const post = DATA.contentPosts.find(p => p.id === btn.dataset.movePost);
-      const idx = POST_STATUS_ORDER.indexOf(post.status) + parseInt(btn.dataset.dir);
-      if (idx < 0 || idx >= POST_STATUS_ORDER.length) return;
-      post.status = POST_STATUS_ORDER[idx];
+      const statuses = postStatuses();
+      const idx = statuses.indexOf(post.status) + parseInt(btn.dataset.dir);
+      if (idx < 0 || idx >= statuses.length) return;
+      post.status = statuses[idx];
       await saveData();
       renderView("conteudo");
     });
   });
+}
+
+// ===========================================================================
+// AGENTES: posts feitos pelos agentes, aprovacao e tela de acompanhamento
+// ===========================================================================
+const MEDIA_BUCKET = "posts-agentes";
+const MEDIA_URLS = new Map(); // caminho -> { url, expira }
+const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const RUN_RESULT = {
+  rodando: { label: "Rodando agora", cls: "badge-blue" },
+  ok: { label: "Concluído", cls: "badge-green" },
+  parcial: { label: "Concluído com pendência", cls: "badge-yellow" },
+  erro: { label: "Deu erro", cls: "badge-red" },
+};
+
+async function fetchAgentInfo() {
+  const [agents, runs, brands] = await Promise.all([
+    sb.from("agents").select("*").order("sort", { ascending: true }),
+    sb.from("agent_runs").select("*").order("started_at", { ascending: false }).limit(300),
+    sb.from("agent_brands").select("*").order("name", { ascending: true }),
+  ]);
+  const error = agents.error || runs.error || brands.error;
+  if (error) {
+    // Sem as tabelas novas, o resto do sistema continua funcionando.
+    const missing = error.code === "PGRST205" || error.code === "42P01";
+    if (!missing) console.warn("Agentes indisponíveis:", error);
+    return { state: missing ? "missing" : "error", agents: [], runs: [], brands: [] };
+  }
+  return { state: "ready", agents: agents.data.map(rowFromDb), runs: runs.data.map(rowFromDb), brands: brands.data.map(rowFromDb) };
+}
+
+function postStatuses() {
+  return DATA.agentInfo.state === "missing" ? POST_STATUS_ORDER.filter(s => s !== "MATERIAL") : POST_STATUS_ORDER;
+}
+function postOwner(p) {
+  const client = DATA.clients.find(c => c.id === p.clientId);
+  return (client && client.companyName) || p.brandName || "-";
+}
+const byPublishDate = (a, b) => (a.publishDate || "9").localeCompare(b.publishDate || "9");
+function postsToApprove() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVACAO").sort(byPublishDate); }
+function postsMissingMaterial() { return DATA.contentPosts.filter(p => p.status === "MATERIAL").sort(byPublishDate); }
+function shortDate(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "sem data"; }
+
+// ---------- Arte e video (area privada, link temporario) ----------
+function postMediaHtml(p) {
+  const list = Array.isArray(p.media) ? p.media : [];
+  if (!list.length) return `<div class="ap-media ap-media-empty">${p.status === "MATERIAL" ? "A arte será montada quando o material chegar." : "Sem prévia."}</div>`;
+  const items = list.map((m, i) => {
+    const attrs = `data-media-path="${escapeHtml(m.path)}"`;
+    return m.type === "video"
+      ? `<video class="ap-item" ${attrs} controls playsinline preload="metadata" aria-label="Vídeo do post"></video>`
+      : `<a class="ap-item" target="_blank" rel="noopener" ${attrs}><img alt="Arte ${i + 1} de ${list.length}: ${escapeHtml(p.title)}" /></a>`;
+  }).join("");
+  return `<div class="ap-media">
+    <div class="ap-strip" tabindex="${list.length > 1 ? 0 : -1}">${items}</div>
+    ${list.length > 1 ? `<div class="ap-count">${list.length} páginas, role para o lado</div>` : ""}
+  </div>`;
+}
+
+async function hydrateMedia(root) {
+  const nodes = [...root.querySelectorAll("[data-media-path]")];
+  if (!nodes.length) return;
+  const now = Date.now();
+  const wanted = [...new Set(nodes.map(n => n.dataset.mediaPath))].filter(p => !(MEDIA_URLS.get(p) && MEDIA_URLS.get(p).expira > now));
+  if (wanted.length) {
+    const { data, error } = await sb.storage.from(MEDIA_BUCKET).createSignedUrls(wanted, 3600);
+    if (error) console.warn("Não foi possível abrir as artes:", error);
+    (data || []).forEach(d => { if (d.signedUrl) MEDIA_URLS.set(d.path, { url: d.signedUrl, expira: now + 50 * 60000 }); });
+  }
+  nodes.forEach(n => {
+    const hit = MEDIA_URLS.get(n.dataset.mediaPath);
+    if (!hit) { const e = document.createElement("div"); e.className = "ap-item ap-media-empty"; e.textContent = "Não foi possível abrir a arte."; n.replaceWith(e); return; }
+    if (n.tagName === "VIDEO") n.src = hit.url;
+    else { n.href = hit.url; n.querySelector("img").src = hit.url; }
+  });
+}
+
+// ---------- Cartao do post ----------
+function agentPostHtml(p) {
+  const st = POST_STATUS[p.status] || POST_STATUS.IDEIA;
+  const when = p.publishDate ? parseDate(p.publishDate).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }) + (p.publishTime ? ", " + p.publishTime : "") : "Sem data";
+  const late = p.publishDate && p.publishDate < localToday() && ["APROVACAO", "AJUSTES", "MATERIAL", "APROVADO"].includes(p.status);
+  const admin = isAdmin();
+  const actions = !admin ? "" : p.status === "APROVACAO" ? `
+      <button class="btn-primary" data-ap-approve="${p.id}" type="button">Aprovar</button>
+      <button class="btn-ghost" data-ap-adjust="${p.id}" type="button">Pedir ajuste</button>`
+    : (p.status === "APROVADO" || p.status === "AJUSTES") ? `<button class="btn-ghost" data-ap-undo="${p.id}" type="button">${p.status === "APROVADO" ? "Desfazer aprovação" : "Cancelar pedido de ajuste"}</button>` : "";
+  const canEdit = admin || !["APROVADO", "AGENDADO", "PUBLICADO"].includes(p.status);
+  return `
+    <article class="panel ap-card">
+      ${postMediaHtml(p)}
+      <div class="ap-body">
+        <div class="ap-top"><strong>${escapeHtml(postOwner(p))}</strong><span class="badge ${st.cls}">${st.label}</span></div>
+        <h3>${escapeHtml(p.title)}</h3>
+        <div class="ap-meta">${escapeHtml([when, p.format, p.objective].filter(Boolean).join(" · "))}</div>
+        ${late ? `<p class="ap-note red">A data deste post já passou.</p>` : ""}
+        ${p.status === "MATERIAL" ? `<p class="ap-note yellow"><strong>Falta:</strong> ${escapeHtml(p.missingNote || "material")}</p>` : ""}
+        ${p.status === "AJUSTES" && p.adjustmentNote ? `<p class="ap-note red"><strong>Você pediu:</strong> ${escapeHtml(p.adjustmentNote)}</p>` : ""}
+        ${p.reviewNote ? `<p class="ap-note"><strong>Confira:</strong> ${escapeHtml(p.reviewNote)}</p>` : ""}
+        ${p.strategy ? `<p class="ap-strategy">${escapeHtml(p.strategy)}</p>` : ""}
+        ${p.caption ? `<details class="ap-caption" ${p.status === "APROVACAO" ? "open" : ""}><summary>Legenda</summary><div>${escapeHtml(p.caption)}</div></details>` : ""}
+        <div class="ap-actions">${actions}${canEdit ? `<button class="auth-link ap-edit" data-ap-edit="${p.id}" type="button">Editar textos</button>` : ""}</div>
+      </div>
+    </article>`;
+}
+
+function renderAprovar() {
+  const mine = DATA.contentPosts.filter(p => p.agentKey && (!contentClientFilter || p.clientId === contentClientFilter)).sort(byPublishDate);
+  const block = (title, statuses, empty) => {
+    const list = mine.filter(p => statuses.includes(p.status));
+    if (!list.length && !empty) return "";
+    return `<div class="section-label">${title} (${list.length})</div>${list.length ? `<div class="ap-grid">${list.map(agentPostHtml).join("")}</div>` : `<p class="ap-empty">${empty}</p>`}`;
+  };
+  return block("Para aprovar", ["APROVACAO"], "Nenhum post esperando sua aprovação. Os novos aparecem aqui sozinhos.")
+    + block("Falta material", ["MATERIAL"], "")
+    + block("Em ajuste ou produção", ["AJUSTES", "PRODUCAO"], "")
+    + block("Aprovados, falta agendar", ["APROVADO"], "");
+}
+
+async function changePostStatus(id, status, note) {
+  const post = DATA.contentPosts.find(p => p.id === id);
+  if (!post) return;
+  post.status = status;
+  if (note !== undefined) post.adjustmentNote = note;
+  const label = { APROVADO: "aprovou", AJUSTES: "pediu ajuste em", APROVACAO: "voltou para aprovação" }[status];
+  logAudit(label, "Post", post.id, postOwner(post) + ": " + post.title);
+  closeModal();
+  await saveData();
+  showToast(status === "APROVADO" ? "Post aprovado." : status === "AJUSTES" ? "Pedido de ajuste enviado aos agentes." : "Post voltou para aprovação.");
+  renderView(currentView);
+}
+
+function openAdjustModal(id) {
+  const post = DATA.contentPosts.find(p => p.id === id);
+  if (!post) return;
+  openModal("Pedir ajuste", `
+    <p style="font-size:13px;color:var(--text-300);margin-bottom:12px;">${escapeHtml(postOwner(post))}: ${escapeHtml(post.title)}</p>
+    <div class="field"><label for="ap-note">O que precisa mudar?</label><textarea id="ap-note" rows="4" placeholder="Ex.: trocar a frase da arte por..."></textarea></div>
+    <p class="error-msg" id="ap-note-error">Escreva o que precisa mudar.</p>
+  `, `<button class="btn-ghost" id="modal-cancel" type="button">Cancelar</button><button class="btn-primary" id="ap-send" type="button">Enviar pedido</button>`);
+  document.getElementById("modal-cancel").addEventListener("click", closeModal);
+  document.getElementById("ap-send").addEventListener("click", () => {
+    const note = document.getElementById("ap-note").value.trim();
+    if (!note) { document.getElementById("ap-note-error").style.display = "block"; return; }
+    changePostStatus(id, "AJUSTES", note);
+  });
+  document.getElementById("ap-note").focus();
+}
+
+function attachAgentPostEvents(root) {
+  const on = (attr, fn) => root.querySelectorAll("[" + attr + "]").forEach(b => b.addEventListener("click", () => { fn(b.getAttribute(attr), b); }));
+  on("data-ap-approve", (id, b) => { b.disabled = true; changePostStatus(id, "APROVADO", ""); });
+  on("data-ap-adjust", (id) => openAdjustModal(id));
+  on("data-ap-undo", (id) => changePostStatus(id, "APROVACAO", ""));
+  on("data-ap-edit", (id) => openPostModal(DATA.contentPosts.find(p => p.id === id), null, true));
+  hydrateMedia(root);
+}
+
+function openAgentPost(post) {
+  openModal("Post", agentPostHtml(post), "");
+  attachAgentPostEvents(document.getElementById("modal-body"));
+}
+
+// ---------- Tela Agentes ----------
+function agentNextRun(a, now) {
+  const [h, m] = (a.runTime || "").split(":").map(Number);
+  if (a.kind !== "auto" || !a.enabled || Number.isNaN(h) || m === undefined) return null;
+  for (let i = 0; i < 62; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m);
+    const match = a.monthDay ? d.getDate() === a.monthDay : (a.days || []).includes(d.getDay());
+    if (match && d > now) return d;
+  }
+  return null;
+}
+function fmtWhen(d) {
+  const day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day0(d) - day0(new Date())) / 86400000);
+  const time = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  const day = diff === 0 ? "hoje" : diff === 1 ? "amanhã" : diff === -1 ? "ontem" : WEEKDAY_SHORT[d.getDay()] + ", " + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1);
+  return day + " às " + time;
+}
+function runStatus(run) {
+  // Execucao aberta ha mais de 3 horas nao terminou: PC desligado ou app fechado.
+  if (run.result === "rodando" && Date.now() - new Date(run.startedAt).getTime() > 3 * 3600000) return { label: "Não terminou", cls: "badge-red" };
+  return RUN_RESULT[run.result] || RUN_RESULT.ok;
+}
+
+function renderAgentes() {
+  const info = DATA.agentInfo;
+  const head = `<div class="page-head"><div><div class="page-title">Agentes</div><div class="page-sub">O que cada agente faz, quando roda e o que espera por você</div></div>
+    ${info.state === "ready" ? `<span class="badge ${REALTIME_ON ? "badge-green" : "badge-gray"}" id="rt-badge">${REALTIME_ON ? "Ao vivo" : "Atualiza a cada 2 minutos"}</span>` : ""}</div>`;
+  if (info.state === "missing") return head + `<div class="panel info-panel"><h3>Falta preparar o banco de dados</h3><p>Rode o arquivo "1 - banco.sql" no SQL Editor do Supabase e recarregue esta página. O resto do sistema continua funcionando normalmente.</p></div>`;
+  if (info.state === "error") return head + `<div class="panel info-panel"><h3>Não foi possível carregar os agentes</h3><p>Confira a conexão e recarregue a página.</p></div>`;
+
+  const now = new Date();
+  const autos = info.agents.filter(a => a.kind === "auto").map(a => ({ ...a, next: agentNextRun(a, now), runs: info.runs.filter(r => r.agentId === a.id) }))
+    .sort((a, b) => (a.next ? a.next.getTime() : Infinity) - (b.next ? b.next.getTime() : Infinity));
+  const next = autos.find(a => a.next);
+  const approve = postsToApprove(); const missing = postsMissingMaterial();
+  const kpi = (label, value, iconKey, go) => `<button class="panel kpi-card ag-kpi" type="button" ${go ? "data-go-approve" : "disabled"}><div class="kpi-top"><span class="kpi-label">${label}</span><span class="kpi-icon">${icon(iconKey, 14)}</span></div><div class="kpi-value">${value}</div></button>`;
+
+  return head + `
+    <div class="kpi-grid">
+      ${kpi("Posts para aprovar", approve.length, "check-circle", true)}
+      ${kpi("Posts com material faltando", missing.length, "alert-triangle", true)}
+      ${kpi("Próxima execução", next ? fmtWhen(next.next) : "-", "clock", false)}
+    </div>
+    ${missing.length ? `<div class="section-label">Esperando material</div><div class="panel followup-panel">${missing.map(p => `
+      <div class="followup-row"><div class="grow"><button class="text-btn" data-open-agent-post="${p.id}" type="button">${escapeHtml(postOwner(p))}, ${shortDate(p.publishDate)}: ${escapeHtml(p.title)}</button><div class="next-action">${escapeHtml(p.missingNote || "")}</div></div></div>`).join("")}</div>` : ""}
+
+    <div class="section-label">Rodam sozinhos</div>
+    <div class="ag-grid">${autos.map(a => {
+      const last = a.runs[0]; const st = last && runStatus(last);
+      return `<div class="panel ag-card">
+        <div class="ap-top"><strong>${escapeHtml(a.name)}</strong><span class="badge ${!a.enabled ? "badge-gray" : last ? st.cls : "badge-gray"}">${!a.enabled ? "Pausado" : last ? st.label : "Sem registro ainda"}</span></div>
+        <p class="ag-desc">${escapeHtml(a.description)}</p>
+        <div class="ag-line"><span>Agenda</span><span>${escapeHtml([a.scheduleLabel, a.runTime].filter(Boolean).join(", "))}</span></div>
+        <div class="ag-line"><span>Próxima</span><span>${a.next ? fmtWhen(a.next) : "-"}</span></div>
+        <div class="ag-line"><span>Última</span><span>${last ? fmtWhen(new Date(last.startedAt)) : "-"}</span></div>
+        ${last && last.summary ? `<p class="ag-summary">${escapeHtml(last.summary)}</p>` : ""}
+        ${a.runs.length > 1 ? `<details class="ap-caption"><summary>Histórico</summary><div class="history-list">${a.runs.slice(1, 8).map(r => `<div class="history-item"><strong>${fmtWhen(new Date(r.startedAt))}</strong> ${escapeHtml(runStatus(r).label)}. ${escapeHtml(r.summary || "")}</div>`).join("")}</div></details>` : ""}
+      </div>`;
+    }).join("")}</div>
+
+    <div class="section-label">Trabalham quando você chama</div>
+    <div class="panel followup-panel">${info.agents.filter(a => a.kind === "demanda").map(a => `
+      <div class="followup-row"><div class="grow"><strong>${escapeHtml(a.name)}</strong><div class="next-action">${escapeHtml(a.description)}</div></div>
+      ${a.command ? `<button class="btn-ghost btn-sm" data-copy-command="${escapeHtml(a.command)}" type="button">Copiar pedido</button>` : ""}</div>`).join("")}</div>
+
+    <div class="section-label">Ligar marcas aos clientes</div>
+    <div class="panel followup-panel">
+      <p class="ag-desc">Assim os posts dos agentes aparecem no cliente certo.</p>
+      ${info.brands.map(b => `<div class="followup-row"><div class="grow"><strong>${escapeHtml(b.name)}</strong></div>${b.isAgency ? `<span class="badge badge-gray">Agência</span>` : `
+        <select data-brand-client="${escapeHtml(b.id)}" aria-label="Cliente de ${escapeHtml(b.name)}" style="width:auto;max-width:240px;"><option value="">Escolha o cliente</option>${DATA.clients.map(c => `<option value="${c.id}" ${c.id === b.clientId ? "selected" : ""}>${escapeHtml(c.companyName)}</option>`).join("")}</select>`}</div>`).join("")}
+    </div>`;
+}
+
+function attachAgentesEvents() {
+  const content = document.getElementById("content");
+  content.querySelectorAll("[data-go-approve]").forEach(b => b.addEventListener("click", () => { contentMode = "aprovar"; contentClientFilter = ""; renderView("conteudo"); }));
+  content.querySelectorAll("[data-open-agent-post]").forEach(b => b.addEventListener("click", () => openAgentPost(DATA.contentPosts.find(p => p.id === b.dataset.openAgentPost))));
+  content.querySelectorAll("[data-copy-command]").forEach(b => b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copyCommand); showToast("Pedido copiado. Cole em uma conversa do Claude."); }
+    catch (e) { showToast("Não foi possível copiar."); }
+  }));
+  content.querySelectorAll("[data-brand-client]").forEach(sel => sel.addEventListener("change", async () => {
+    sel.disabled = true;
+    const { data, error } = await sb.from("agent_brands").update({ client_id: sel.value || null }).eq("id", sel.dataset.brandClient).select();
+    if (error || !data || !data.length) { console.error(error); showToast("Não foi possível salvar."); renderView("agentes"); return; }
+    sel.blur();
+    await refreshFromServer();
+    showToast("Marca ligada ao cliente.");
+    renderView("agentes");
+  }));
+}
+
+// ---------- Tempo real ----------
+let REALTIME_ON = false;
+let REALTIME_CHANNEL = null;
+let REALTIME_PENDING = false;
+let REALTIME_TIMER = null;
+function startRealtime() {
+  stopRealtime();
+  if (DATA.agentInfo.state !== "ready") return;
+  REALTIME_CHANNEL = sb.channel("maximizze-agentes");
+  ["content_posts", "agents", "agent_runs"].forEach(table => REALTIME_CHANNEL.on("postgres_changes", { event: "*", schema: "public", table }, queueRealtime));
+  REALTIME_CHANNEL.subscribe((status) => {
+    const on = status === "SUBSCRIBED";
+    if (on === REALTIME_ON) return;
+    REALTIME_ON = on;
+    if (on) queueRealtime(); // busca o que mudou enquanto estava sem conexao
+    const badge = document.getElementById("rt-badge");
+    if (badge) { badge.textContent = on ? "Ao vivo" : "Atualiza a cada 2 minutos"; badge.className = "badge " + (on ? "badge-green" : "badge-gray"); }
+  });
+}
+function stopRealtime() {
+  clearTimeout(REALTIME_TIMER);
+  REALTIME_PENDING = false; REALTIME_ON = false;
+  if (REALTIME_CHANNEL) { const old = REALTIME_CHANNEL; REALTIME_CHANNEL = null; sb.removeChannel(old); }
+}
+function queueRealtime() {
+  REALTIME_PENDING = true;
+  clearTimeout(REALTIME_TIMER);
+  REALTIME_TIMER = setTimeout(flushRealtime, 700);
+}
+async function flushRealtime() {
+  if (!DATA || !REALTIME_PENDING) return;
+  REALTIME_PENDING = false;
+  // Se a pessoa esta digitando ou com janela aberta, tenta de novo em seguida.
+  if (!(await refreshFromServer()) && DATA) { REALTIME_PENDING = true; clearTimeout(REALTIME_TIMER); REALTIME_TIMER = setTimeout(flushRealtime, 4000); }
+}
+function announceNewPosts(before) {
+  const old = new Map(before.map(p => [p.id, p.status]));
+  const fresh = (status) => DATA.contentPosts.filter(p => p.agentKey && p.status === status && old.get(p.id) !== status);
+  const approve = fresh("APROVACAO"); const missing = fresh("MATERIAL");
+  if (approve.length) showToast(approve.length === 1 ? "Novo post para aprovar: " + postOwner(approve[0]) : approve.length + " posts novos para aprovar");
+  else if (missing.length) showToast("Falta material: " + postOwner(missing[0]) + ", " + shortDate(missing[0].publishDate));
 }
 
 // ===========================================================================
