@@ -482,6 +482,19 @@
   .ag-kpi { text-align: left; color: inherit; font: inherit; }
   .ag-kpi:disabled { cursor: default; }
   .ag-kpi:not(:disabled):hover { border-color: var(--accent); }
+  .rv { padding: 12px 0; border-top: 1px solid var(--bg-800); }
+  .rv:first-of-type { border-top: 0; }
+  .rv-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+  .rv-top span { font-size: 12px; color: var(--text-300); }
+  .rv-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; padding: 0; list-style: none; }
+  .rv-list li { display: inline-flex; align-items: center; max-width: 100%; background: var(--bg-850); border: 1px solid var(--bg-700); border-radius: 999px; font-size: 13px; }
+  .rv-list a { color: var(--text-100); padding: 7px 2px 7px 13px; text-decoration: none; overflow-wrap: anywhere; }
+  .rv-list a:hover { text-decoration: underline; }
+  .rv-list button { background: none; border: 0; color: var(--text-300); font-size: 17px; line-height: 1; min-width: 36px; min-height: 36px; border-radius: 50%; cursor: pointer; }
+  .rv-list button:hover { color: var(--alert); }
+  .rv-form { display: flex; gap: 8px; max-width: 420px; }
+  .rv-form input { flex: 1; min-width: 0; }
+  .rv .error-msg:not(:empty) { display: block; margin-top: 6px; }
   .ag-desc { font-size: 12.5px; line-height: 1.45; color: var(--text-300); margin: 6px 0 10px; }
   .ag-line { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 3px 0; }
   .ag-line span:first-child { color: var(--text-400); }
@@ -5486,6 +5499,73 @@ function teamHtml(link) {
 }
 document.addEventListener("click", (e) => { if (DATA && e.target.closest && e.target.closest("[data-go-agents]")) renderView("agentes"); });
 
+// ---------- Concorrentes que a espiã vigia ----------
+const RIVALS_MAX = 5;
+function rivalHandle(text) {
+  // Aceita "@perfil", "perfil" ou o link do Instagram.
+  const t = text.trim().toLowerCase();
+  const link = /^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([^/?#]+)/.exec(t);
+  const h = (link ? link[1] : t).replace(/^@/, "");
+  return /^[a-z0-9._]{1,30}$/.test(h) && !["p", "reel", "reels", "stories", "explore", "tv", "share", "accounts"].includes(h) ? h : "";
+}
+function rivalsHtml() {
+  const brands = DATA.agentInfo.brands;
+  if (!brands.length || !brands.every(b => Array.isArray(b.rivals))) return `<p class="ag-desc">Falta preparar o banco: rode o arquivo "3 - concorrentes.sql" no Supabase.</p>`;
+  return `<p class="ag-desc">Perfis do Instagram que a Íris olha toda segunda, até ${RIVALS_MAX} por marca. As mudanças valem a partir da próxima rodada.</p>` + brands.map(b => `
+    <div class="rv" data-rv="${escapeHtml(b.id)}">
+      <div class="rv-top"><strong>${escapeHtml(b.name)}</strong><span>${b.rivals.length} de ${RIVALS_MAX}</span></div>
+      ${b.rivals.length ? `<ul class="rv-list">${b.rivals.map(h => `<li><a href="https://www.instagram.com/${encodeURIComponent(h)}/" target="_blank" rel="noopener noreferrer">@${escapeHtml(h)}</a><button type="button" data-rv-del="${escapeHtml(h)}" aria-label="Tirar @${escapeHtml(h)} de ${escapeHtml(b.name)}">×</button></li>`).join("")}</ul>` : `<p class="ag-desc">Nenhum perfil. A Íris pula esta marca.</p>`}
+      ${b.rivals.length < RIVALS_MAX ? `<form class="rv-form"><input type="text" placeholder="@perfil ou link" aria-label="Novo concorrente de ${escapeHtml(b.name)}" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="200" /><button class="btn-ghost btn-sm" type="submit">Adicionar</button></form>` : `<p class="ag-desc">Lista cheia. Tire um para colocar outro.</p>`}
+      <p class="error-msg" role="alert"></p>
+    </div>`).join("");
+}
+async function changeRivals(brandId, change, done) {
+  // Lê a lista atual do banco antes de gravar, para não desfazer mudança feita em outro aparelho.
+  const now = await sb.from("agent_brands").select("*").eq("id", brandId).maybeSingle();
+  if (now.error || !now.data) throw now.error || new Error("marca");
+  const list = change(now.data.rivals || []);
+  const { data, error } = await sb.from("agent_brands").update({ rivals: list }).eq("id", brandId).select();
+  if (error || !data || !data.length) throw error || new Error("sem permissão");
+  DATA.agentInfo.brands.find(b => b.id === brandId).rivals = data[0].rivals;
+  showToast(done);
+}
+function attachRivals() {
+  const box = document.getElementById("rivals-box");
+  if (!box) return;
+  const run = async (row, change, done, focusInput) => {
+    const id = row.dataset.rv;
+    row.querySelectorAll("button, input").forEach(el => { el.disabled = true; });
+    let fail = "";
+    try { await changeRivals(id, change, done); }
+    catch (e) { console.warn("Concorrentes:", e.message || e); fail = e.userMsg || "Não foi possível salvar. Confira a conexão e tente de novo."; }
+    if (!box.isConnected || !DATA) return;
+    // Troca só esta marca, para não apagar o que estiver digitado em outra.
+    const tmp = document.createElement("div"); tmp.innerHTML = rivalsHtml();
+    const fresh = [...tmp.querySelectorAll("[data-rv]")].find(r => r.dataset.rv === id);
+    const typed = fail && focusInput ? row.querySelector("input").value : "";
+    row.replaceWith(fresh);
+    fresh.querySelector(".error-msg").textContent = fail;
+    const input = fresh.querySelector("input");
+    if (input) { input.value = typed; if (focusInput) input.focus(); }
+  };
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-rv-del]"); if (!b) return;
+    const h = b.dataset.rvDel;
+    run(b.closest("[data-rv]"), list => list.filter(x => x !== h), "@" + h + " saiu da lista.", false);
+  });
+  box.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const row = e.target.closest("[data-rv]"); const err = row.querySelector(".error-msg");
+    const h = rivalHandle(row.querySelector("input").value);
+    if (!h) { err.textContent = "Escreva o @ do perfil ou cole o link dele no Instagram."; return; }
+    run(row, list => {
+      const msg = list.includes(h) ? "@" + h + " já está na lista." : list.length >= RIVALS_MAX ? "A lista já tem " + RIVALS_MAX + " perfis. Tire um para colocar outro." : "";
+      if (msg) throw Object.assign(new Error(msg), { userMsg: msg });
+      return [...list, h];
+    }, "@" + h + " entrou na lista.", true);
+  });
+}
+
 function renderAgentes() {
   const info = DATA.agentInfo;
   const head = `<div class="page-head"><div><div class="page-title">Agentes</div><div class="page-sub">O que cada agente faz, quando roda e o que espera por você</div></div>
@@ -5512,6 +5592,9 @@ function renderAgentes() {
     <div class="section-label">Avisos no celular</div>
     <div class="panel followup-panel" id="push-box"><p class="ag-desc">Verificando...</p></div>
 
+    <div class="section-label">Concorrentes que a Íris vigia</div>
+    <div class="panel followup-panel" id="rivals-box">${rivalsHtml()}</div>
+
     <div class="section-label">Rodam sozinhos</div>
     <div class="ag-grid">${autos.map(a => {
       const last = a.runs[0]; const st = last && runStatus(last);
@@ -5537,6 +5620,7 @@ function renderAgentes() {
 function attachAgentesEvents() {
   const content = document.getElementById("content");
   hydratePush();
+  attachRivals();
   content.querySelectorAll("[data-go-approve]").forEach(b => b.addEventListener("click", () => { contentMode = "aprovar"; contentClientFilter = ""; renderView("conteudo"); }));
   content.querySelectorAll("[data-open-agent-post]").forEach(b => b.addEventListener("click", () => openAgentPost(DATA.contentPosts.find(p => p.id === b.dataset.openAgentPost))));
   content.querySelectorAll("[data-brand-client]").forEach(sel => sel.addEventListener("change", async () => {
