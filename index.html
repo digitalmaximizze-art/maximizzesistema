@@ -1705,6 +1705,8 @@ async function enterApp(email) {
   currentView = homeView();
   renderSidebar();
   attachBellEvents();
+  if (OPEN_APPROVALS && canView("conteudo")) { currentView = "conteudo"; contentMode = "aprovar"; }
+  OPEN_APPROVALS = false;
   await renderView(currentView);
   startNavHistory();
   clearInterval(REFRESH_TIMER);
@@ -5268,6 +5270,78 @@ function openAgentPost(post) {
   attachAgentPostEvents(document.getElementById("modal-body"));
 }
 
+// ---------- Avisos no celular ----------
+const PUSH_KEY = "BJuWB_VraGlh7gGlEokHJqjzQ9XdZnE2VAD-22bMSJMi-sZDiOmGDz505lYE993omBGxambsyTbUsNe0aFzf1aQ"; // chave pública
+let OPEN_APPROVALS = new URLSearchParams(location.search).get("abrir") === "aprovar";
+if (OPEN_APPROVALS) history.replaceState(null, "", location.pathname);
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", async (e) => {
+  if (e.data !== "abrir-aprovar" || !DATA || !canView("conteudo")) return;
+  const editing = document.getElementById("modal-overlay");
+  if (editing && editing.classList.contains("open")) return; // não perde o que está sendo escrito
+  await refreshFromServer();
+  contentMode = "aprovar"; contentClientFilter = "";
+  renderView("conteudo");
+});
+function deviceName() {
+  const ua = navigator.userAgent;
+  return (isIos() ? "iPhone ou iPad" : /android/i.test(ua) ? "Celular Android" : /windows/i.test(ua) ? "Computador Windows" : /mac/i.test(ua) ? "Mac" : "Aparelho") + (isStandalone() ? ", aplicativo" : ", navegador");
+}
+async function pushState() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIos() && !isStandalone() ? "instalar" : "semsuporte";
+  if (Notification.permission === "denied") return "bloqueado";
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg && await reg.pushManager.getSubscription();
+  if (!sub || Notification.permission !== "granted") return "desligado";
+  const { data, error } = await sb.from("push_devices").select("endpoint").eq("endpoint", sub.endpoint);
+  if (error) return error.code === "PGRST205" || error.code === "42P01" ? "sembanco" : "erro";
+  return data.length ? "ligado" : "desligado";
+}
+async function enablePush() {
+  // O pedido de permissão precisa vir direto do toque, antes de qualquer espera.
+  if (await Notification.requestPermission() !== "granted") throw new Error("permissao");
+  const reg = await navigator.serviceWorker.ready;
+  const old = await reg.pushManager.getSubscription();
+  if (old) { await sb.from("push_devices").delete().eq("endpoint", old.endpoint); await old.unsubscribe(); }
+  const raw = atob(PUSH_KEY.replace(/-/g, "+").replace(/_/g, "/"));
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
+  const j = sub.toJSON();
+  const { error } = await sb.from("push_devices").insert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: deviceName() });
+  if (error) { await sub.unsubscribe(); throw error; }
+  await reg.showNotification("Avisos ligados", { body: "Você será avisado quando houver post para aprovar ou faltando material.", icon: "./icon-192.png", badge: "./icon-192.png", tag: "maximizze-posts" });
+}
+async function disablePush() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg && await reg.pushManager.getSubscription();
+  if (!sub) return;
+  const { error } = await sb.from("push_devices").delete().eq("endpoint", sub.endpoint);
+  if (error) throw error;
+  await sub.unsubscribe();
+}
+async function hydratePush() {
+  const box = document.getElementById("push-box");
+  if (!box) return;
+  const state = await pushState().catch(() => "erro");
+  if (!box.isConnected) return;
+  const text = {
+    ligado: "Ligados neste aparelho. Você recebe um aviso quando chega algo novo e um lembrete por dia se algo ficar parado.",
+    desligado: "Receba um aviso neste aparelho quando houver post para aprovar ou faltando material.",
+    bloqueado: "As notificações deste site estão bloqueadas neste aparelho. Libere nas configurações do navegador ou do aplicativo e volte aqui.",
+    instalar: "No iPhone, primeiro instale o aplicativo: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra pelo ícone e volte aqui.",
+    semsuporte: "Este navegador não recebe avisos. No celular Android, use o Chrome.",
+    sembanco: "Falta preparar o banco: rode o arquivo \"2 - notificacoes.sql\" no Supabase.",
+    erro: "Não foi possível verificar os avisos. Confira a conexão e recarregue a página.",
+  }[state];
+  box.innerHTML = `<div class="followup-row"><div class="grow"><strong>${state === "ligado" ? "Avisos ligados" : "Avisos neste aparelho"}</strong><div class="next-action">${escapeHtml(text)}</div></div>
+    ${state === "desligado" ? `<button class="btn-primary btn-sm" id="push-on" type="button">Ligar avisos</button>` : state === "ligado" ? `<button class="btn-ghost btn-sm" id="push-off" type="button">Desligar</button>` : ""}</div>`;
+  const wire = (id, fn, done, fail) => { const b = document.getElementById(id); if (b) b.addEventListener("click", async () => {
+    b.disabled = true;
+    try { await fn(); showToast(done); } catch (e) { console.warn("Avisos:", e.message || e); showToast(e.message === "permissao" ? "Você precisa permitir as notificações." : fail); }
+    hydratePush();
+  }); };
+  wire("push-on", enablePush, "Avisos ligados neste aparelho.", "Não foi possível ligar os avisos.");
+  wire("push-off", disablePush, "Avisos desligados neste aparelho.", "Não foi possível desligar os avisos.");
+}
+
 // ---------- Tela Agentes ----------
 function agentNextRun(a, now) {
   // Aceita vários horários no mesmo dia: "09:05,10:05".
@@ -5318,6 +5392,9 @@ function renderAgentes() {
     ${missing.length ? `<div class="section-label">Esperando material</div><div class="panel followup-panel">${missing.map(p => `
       <div class="followup-row"><div class="grow"><button class="text-btn" data-open-agent-post="${p.id}" type="button">${escapeHtml(postOwner(p))}, ${shortDate(p.publishDate)}: ${escapeHtml(p.title)}</button><div class="next-action">${escapeHtml(p.missingNote || "")}</div></div></div>`).join("")}</div>` : ""}
 
+    <div class="section-label">Avisos no celular</div>
+    <div class="panel followup-panel" id="push-box"><p class="ag-desc">Verificando...</p></div>
+
     <div class="section-label">Rodam sozinhos</div>
     <div class="ag-grid">${autos.map(a => {
       const last = a.runs[0]; const st = last && runStatus(last);
@@ -5347,6 +5424,7 @@ function renderAgentes() {
 
 function attachAgentesEvents() {
   const content = document.getElementById("content");
+  hydratePush();
   content.querySelectorAll("[data-go-approve]").forEach(b => b.addEventListener("click", () => { contentMode = "aprovar"; contentClientFilter = ""; renderView("conteudo"); }));
   content.querySelectorAll("[data-open-agent-post]").forEach(b => b.addEventListener("click", () => openAgentPost(DATA.contentPosts.find(p => p.id === b.dataset.openAgentPost))));
   content.querySelectorAll("[data-copy-command]").forEach(b => b.addEventListener("click", async () => {
