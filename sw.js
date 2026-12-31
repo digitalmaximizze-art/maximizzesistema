@@ -1,6 +1,6 @@
 // Guarda apenas os arquivos do aplicativo, para ele abrir mais rápido.
 // Dados e login (Supabase) nunca passam por aqui nem ficam salvos.
-const CACHE = "maximizze-app-v8";
+const CACHE = "maximizze-app-v9";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./maskable-512.png", "./apple-touch-icon.png", "./favicon.svg"];
 const CDN_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 

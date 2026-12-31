@@ -440,6 +440,42 @@
   .ap-empty { font-size: 13px; color: var(--text-400); }
   .modal-box .ap-card { border: 0; box-shadow: none; padding: 0; background: none; max-height: none; overflow: visible; }
   .modal-box .ap-body { padding: 14px 0 0; }
+  .tm { padding: 16px; margin-bottom: 20px; }
+  .tm-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+  .tm-head strong { font-family: var(--font-display); font-size: 16px; }
+  .tm-head span { font-size: 12.5px; color: var(--text-300); }
+  .tm-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .tm-one { flex: 1 1 108px; max-width: 240px; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 8px 12px; border-radius: 14px; background: var(--bg-850); border: 1px solid var(--bg-800); color: inherit; font: inherit; }
+  button.tm-one { cursor: pointer; }
+  button.tm-one:hover { border-color: var(--bg-600); }
+  .tm-one.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--bg-850)); }
+  .tm-one svg { width: 100%; max-width: 150px; height: auto; display: block; overflow: visible; }
+  .tm-name { font-weight: 600; font-size: 13.5px; margin-top: 8px; }
+  .tm-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-300); margin-top: 3px; }
+  .tm-state i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-500); }
+  .tm-one.on .tm-state { color: var(--c); font-weight: 600; }
+  .tm-one.on .tm-state i { background: var(--c); }
+  .tm-now { font-size: 12px; line-height: 1.35; color: var(--text-300); margin-top: 4px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .tm-one svg .z { opacity: 0; }
+  .tm-one.off svg .bd { opacity: .72; }
+  @media (max-width: 640px) { .tm { padding: 14px 10px; } .tm-row { gap: 8px; justify-content: center; } .tm-one { flex: 0 1 calc(33.333% - 6px); padding: 8px 4px 10px; } .tm-name { font-size: 12.5px; } .tm-state, .tm-now { font-size: 11px; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .tm-one.on .bd { animation: tmBob 1.1s ease-in-out infinite; }
+    .tm-one.on .h1 { animation: tmType .42s ease-in-out infinite; }
+    .tm-one.on .h2 { animation: tmType .42s ease-in-out -.21s infinite; }
+    .tm-one.on .ey { animation: tmBlink 3.6s infinite; transform-box: fill-box; transform-origin: center; }
+    .tm-one.on .gl { animation: tmGlow 1.8s ease-in-out infinite; }
+    .tm-one.off .bd { animation: tmBreath 4s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
+    .tm-one.off .z { animation: tmZ 4s ease-in-out infinite; }
+    .tm-one.off .z2 { animation-delay: 1.3s; }
+  }
+  @media (prefers-reduced-motion: reduce) { .tm-one.off svg .z { opacity: .8; } }
+  @keyframes tmBob { 50% { transform: translateY(-3px); } }
+  @keyframes tmType { 50% { transform: translateY(-5px); } }
+  @keyframes tmBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  @keyframes tmGlow { 50% { opacity: .5; } }
+  @keyframes tmBreath { 50% { transform: scaleY(1.03); } }
+  @keyframes tmZ { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translate(6px, -10px); } }
   .ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; align-items: start; }
   .ag-card { padding: 16px; min-width: 0; }
   .ag-kpi { text-align: left; color: inherit; font: inherit; }
@@ -2049,6 +2085,7 @@ function renderDashboard() {
     <div class="page-title">Dashboard</div>
     <div class="page-sub">Visão geral da agência neste mês ${DATA.isDemo ? "&middot; dados demonstrativos" : ""}</div>
 
+    ${teamHtml(true)}
     ${canFinance() ? `
     <div class="section-label">Financeiro</div>
     <div class="kpi-grid">
@@ -5376,6 +5413,75 @@ function runStatus(run) {
   return RUN_RESULT[run.result] || RUN_RESULT.ok;
 }
 
+// ---------- Equipe: um personagem por agente ----------
+const PRODUCAO = "producao-maximizze";
+const TEAM = [
+  { id: "social", name: "Social media", agent: "social-media-planejamento-mensal", color: "#C6FF3D" },
+  { id: "copywriter", name: "Copywriter", agent: PRODUCAO, color: "#FFC400" },
+  { id: "designer", name: "Designer", agent: PRODUCAO, color: "#FF8A7A" },
+  { id: "editor", name: "Editor de vídeo", agent: PRODUCAO, color: "#7CC4FF" },
+  { id: "agendador", name: "Agendador", agent: "agendar-aprovados-maximizze", color: "#B9A5FF" },
+];
+// Durante a execução, o resumo traz a etapa: "[designer] Star Gás 05/01: montando a arte".
+function runStep(r) {
+  const m = /^\[([a-z]+)\]\s*([\s\S]*)$/.exec(r.summary || "");
+  return m ? { who: m[1], text: m[2] } : { who: "", text: r.summary || "" };
+}
+function isRunning(r) { return r.result === "rodando" && Date.now() - new Date(r.startedAt).getTime() <= 3 * 3600000; }
+function teamNow() {
+  const info = DATA.agentInfo; const now = new Date();
+  return TEAM.map(t => {
+    const agent = info.agents.find(a => a.id === t.agent);
+    if (!agent) return null;
+    const run = info.runs.find(r => r.agentId === t.agent && isRunning(r));
+    const step = run && runStep(run);
+    // A produção é uma só execução que passa de mão em mão; sem etapa informada, está com quem começa.
+    const on = !!run && (t.agent !== PRODUCAO || (step.who || "copywriter") === t.id);
+    const next = agentNextRun(agent, now);
+    return { ...t, on, text: on ? step.text || "Começando" : !agent.enabled ? "Pausado" : run ? "Esperando a vez" : next ? "Volta " + fmtWhen(next) : "" };
+  }).filter(Boolean);
+}
+function teamArt(t) {
+  const ink = "#101218", c = t.color;
+  const screen = t.id === "editor", eyeC = screen ? c : ink, ey = { social: 60, copywriter: 60, designer: 64, editor: 63, agendador: 62 }[t.id];
+  const body = {
+    social: `<path d="M70 34V20" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="16" r="6" fill="#F2F2F0"/><circle cx="70" cy="66" r="33" fill="${c}"/>`,
+    copywriter: `<rect x="42" y="28" width="56" height="78" rx="24" fill="${c}"/><g transform="rotate(-28 98 44)"><rect x="94" y="24" width="8" height="30" rx="2" fill="#F2F2F0"/><path d="M94 54h8l-4 9z" fill="${ink}"/><rect x="94" y="22" width="8" height="6" rx="2" fill="#FF6B5E"/></g>`,
+    designer: `<path d="M38 106C32 70 40 40 70 38s40 30 33 68z" fill="${c}"/><path d="M36 45c0-15 16-24 36-23 19 1 32 9 31 19-1 6-12 5-32 5s-35 5-35-1z" fill="#F2F2F0"/><path d="M71 23l3-9" stroke="#F2F2F0" stroke-width="4" stroke-linecap="round"/>`,
+    editor: `<path d="M36 62a34 34 0 0 1 68 0" fill="none" stroke="#F2F2F0" stroke-width="6"/><rect x="38" y="37" width="64" height="69" rx="15" fill="${c}"/><rect x="45" y="45" width="50" height="38" rx="9" fill="${ink}"/><rect x="29" y="54" width="12" height="24" rx="6" fill="#F2F2F0"/><rect x="99" y="54" width="12" height="24" rx="6" fill="#F2F2F0"/>`,
+    agendador: `<path d="M34 42a14 14 0 0 1 22-15zM106 42a14 14 0 0 0-22-15z" fill="#F2F2F0"/><path d="M70 30v-9M62 20h16" stroke="#F2F2F0" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="66" r="35" fill="${c}"/><circle cx="70" cy="66" r="27" fill="#F2F2F0"/><path d="M70 42v5M46 66h5M89 66h5" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`,
+  }[t.id];
+  const prop = {
+    social: `<rect x="110" y="80" width="24" height="22" rx="3" fill="#F2F2F0"/><path d="M110 83a3 3 0 0 1 3-3h18a3 3 0 0 1 3 3v4h-24z" fill="#FF6B5E"/><path d="M115 92h4M122 92h4M115 97h4" stroke="${ink}" stroke-width="2.4"/>`,
+    copywriter: `<path d="M109 102l3-22h20l-3 22z" fill="#F2F2F0"/><path d="M115 86h12M114 91h12M114 96h8" stroke="#767D8C" stroke-width="2"/>`,
+    designer: `<path d="M116 86l-4-15M121 86V67M126 86l5-14" stroke="#CBD0D8" stroke-width="3" stroke-linecap="round"/><circle cx="111" cy="69" r="4" fill="#C6FF3D"/><circle cx="121" cy="65" r="4" fill="#7CC4FF"/><circle cx="132" cy="70" r="4" fill="#FFC400"/><path d="M111 84h20l-2 18h-16z" fill="#565C69"/>`,
+    editor: `<rect x="109" y="84" width="26" height="18" rx="2" fill="#383D49"/><path d="M109 83l24-8 2 6-24 7z" fill="#F2F2F0"/><path d="M115 81l3 5M123 78l3 5" stroke="${ink}" stroke-width="3"/>`,
+    agendador: `<path d="M108 88l28-12-9 25-6-9z" fill="#F2F2F0"/><path d="M136 76l-15 16v8l4-5" fill="#A8AFBC"/>`,
+  }[t.id];
+  const eyes = t.on
+    ? `<g class="ey" fill="${eyeC}"><ellipse cx="60" cy="${ey}" rx="4" ry="5.5"/><ellipse cx="80" cy="${ey}" rx="4" ry="5.5"/></g><path d="M65 ${ey + 10}q5 5 10 0" fill="none" stroke="${eyeC}" stroke-width="2.6" stroke-linecap="round"/>`
+    : `<path d="M55 ${ey}q5 5 10 0M75 ${ey}q5 5 10 0" fill="none" stroke="${eyeC}" stroke-width="2.8" stroke-linecap="round"/><ellipse cx="70" cy="${ey + 11}" rx="2.6" ry="2" fill="${eyeC}"/>`;
+  return `<svg viewBox="0 0 140 122" aria-hidden="true" focusable="false">
+    <defs><clipPath id="tm-desk"><rect x="-10" y="-20" width="160" height="124"/></clipPath></defs><g clip-path="url(#tm-desk)">${t.on ? `<ellipse class="gl" cx="70" cy="88" rx="58" ry="26" fill="${c}" opacity=".22"/>` : ""}
+    <g ${t.on ? "" : 'transform="translate(0 8)"'}><g class="bd">${body}${eyes}</g></g></g>
+    ${t.on ? `<rect x="45" y="79" width="50" height="25" rx="4" fill="#CBD0D8"/><circle cx="70" cy="91" r="4" fill="${c}"/><circle class="h1" cx="38" cy="99" r="7" fill="${c}"/><circle class="h2" cx="102" cy="99" r="7" fill="${c}"/>` : `<rect x="43" y="99" width="54" height="5" rx="2.5" fill="#767D8C"/>`}
+    ${prop}
+    <rect x="4" y="103" width="132" height="8" rx="4" fill="#383D49"/><path d="M18 111v9M122 111v9" stroke="#383D49" stroke-width="5" stroke-linecap="round"/>
+    ${t.on ? "" : `<g fill="${c}" font-family="Lexend, sans-serif" font-weight="700"><text class="z" x="108" y="42" font-size="15">z</text><text class="z z2" x="119" y="28" font-size="20">z</text></g>`}
+  </svg>`;
+}
+function teamHtml(link) {
+  if (!DATA.agentInfo || DATA.agentInfo.state !== "ready" || !canView("agentes")) return "";
+  const team = teamNow(); if (!team.length) return "";
+  const n = team.filter(t => t.on).length; const tag = link ? "button" : "div";
+  return `<section class="panel tm" aria-label="Sua equipe de agentes">
+    <div class="tm-head"><strong>Sua equipe</strong><span>${n ? n + " trabalhando agora" : "Todos descansando"}</span></div>
+    <div class="tm-row">${team.map(t => `<${tag} class="tm-one ${t.on ? "on" : "off"}" style="--c:${t.color}" ${link ? 'type="button" data-go-agents' : ""}>${teamArt(t)}
+      <span class="tm-name">${t.name}</span><span class="tm-state"><i></i>${t.on ? "Trabalhando" : "Descansando"}</span><span class="tm-now">${escapeHtml(t.text)}</span></${tag}>`).join("")}</div>
+  </section>`;
+}
+document.addEventListener("click", (e) => { if (DATA && e.target.closest && e.target.closest("[data-go-agents]")) renderView("agentes"); });
+
 function renderAgentes() {
   const info = DATA.agentInfo;
   const head = `<div class="page-head"><div><div class="page-title">Agentes</div><div class="page-sub">O que cada agente faz, quando roda e o que espera por você</div></div>
@@ -5390,7 +5496,7 @@ function renderAgentes() {
   const approve = postsToApprove(); const missing = postsMissingMaterial();
   const kpi = (label, value, iconKey, go) => `<button class="panel kpi-card ag-kpi" type="button" ${go ? "data-go-approve" : "disabled"}><div class="kpi-top"><span class="kpi-label">${label}</span><span class="kpi-icon">${icon(iconKey, 14)}</span></div><div class="kpi-value">${value}</div></button>`;
 
-  return head + `
+  return head + teamHtml(false) + `
     <div class="kpi-grid">
       ${kpi("Posts para aprovar", approve.length, "check-circle", true)}
       ${kpi("Posts com material faltando", missing.length, "alert-triangle", true)}
@@ -5411,8 +5517,8 @@ function renderAgentes() {
         <div class="ag-line"><span>Agenda</span><span>${escapeHtml([a.scheduleLabel, (a.runTime || "").includes(",") ? "" : a.runTime].filter(Boolean).join(", "))}</span></div>
         <div class="ag-line"><span>Próxima</span><span>${a.next ? fmtWhen(a.next) : "-"}</span></div>
         <div class="ag-line"><span>Última</span><span>${last ? fmtWhen(new Date(last.startedAt)) : "-"}</span></div>
-        ${last && last.summary ? `<p class="ag-summary">${escapeHtml(last.summary)}</p>` : ""}
-        ${a.runs.length > 1 ? `<details class="ap-caption"><summary>Histórico</summary><div class="history-list">${a.runs.slice(1, 8).map(r => `<div class="history-item"><strong>${fmtWhen(new Date(r.startedAt))}</strong> ${escapeHtml(runStatus(r).label)}. ${escapeHtml(r.summary || "")}</div>`).join("")}</div></details>` : ""}
+        ${last && last.summary ? `<p class="ag-summary">${escapeHtml(runStep(last).text)}</p>` : ""}
+        ${a.runs.length > 1 ? `<details class="ap-caption"><summary>Histórico</summary><div class="history-list">${a.runs.slice(1, 8).map(r => `<div class="history-item"><strong>${fmtWhen(new Date(r.startedAt))}</strong> ${escapeHtml(runStatus(r).label)}. ${escapeHtml(runStep(r).text)}</div>`).join("")}</div></details>` : ""}
       </div>`;
     }).join("")}</div>
 
