@@ -4652,6 +4652,7 @@ function computeAlerts() {
   if (opSnap.leadsDue.length) alerts.push({ label: opSnap.leadsDue.length + " lead(s) para retornar hoje ou em atraso", view: "leads" });
   if (opSnap.postsApproval.length) alerts.push({ label: opSnap.postsApproval.length + " post(s) aguardando aprovação", view: "conteudo", mode: postsToApprove().length ? "aprovar" : null });
   postsMissingMaterial().forEach(p => alerts.push({ label: "Falta material: " + postOwner(p) + ", " + shortDate(p.publishDate) + (p.missingNote ? " (" + p.missingNote + ")" : ""), view: "conteudo", mode: p.agentKey ? "aprovar" : null }));
+  if (isAdmin()) postsNotScheduled().forEach(p => alerts.push({ label: "Não foi agendado: " + postOwner(p) + ", " + shortDate(p.publishDate) + " (" + p.missingNote + ")", view: "conteudo", mode: "aprovar" }));
   if (canView("colaboradores") && opSnap.capacity.overloaded.length) alerts.push({ label: opSnap.capacity.overloaded.length + " pessoa(s) acima do limite de clientes", view: "colaboradores" });
   const postsSoon = DATA.contentPosts.filter(p => p.publishDate && p.publishDate >= localToday() && parseDate(p.publishDate) <= in5days && !["APROVADO", "AGENDADO", "PUBLICADO"].includes(p.status));
   if (postsSoon.length) alerts.push({ label: postsSoon.length + " post(s) com data próxima ainda sem aprovação", view: "conteudo" });
@@ -5141,6 +5142,7 @@ function postOwner(p) {
 const byPublishDate = (a, b) => (a.publishDate || "9").localeCompare(b.publishDate || "9");
 function postsToApprove() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVACAO").sort(byPublishDate); }
 function postsMissingMaterial() { return DATA.contentPosts.filter(p => p.status === "MATERIAL").sort(byPublishDate); }
+function postsNotScheduled() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVADO" && p.missingNote).sort(byPublishDate); }
 function shortDate(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "sem data"; }
 
 // ---------- Arte e video (area privada, link temporario) ----------
@@ -5184,7 +5186,7 @@ function agentPostHtml(p) {
   const late = p.publishDate && p.publishDate < localToday() && ["APROVACAO", "AJUSTES", "MATERIAL", "APROVADO"].includes(p.status);
   const admin = isAdmin();
   const actions = !admin ? "" : p.status === "APROVACAO" ? `
-      <button class="btn-primary" data-ap-approve="${p.id}" type="button">Aprovar</button>
+      <button class="btn-primary" data-ap-approve="${p.id}" type="button">Aprovar e agendar</button>
       <button class="btn-ghost" data-ap-adjust="${p.id}" type="button">Pedir ajuste</button>`
     : (p.status === "APROVADO" || p.status === "AJUSTES") ? `<button class="btn-ghost" data-ap-undo="${p.id}" type="button">${p.status === "APROVADO" ? "Desfazer aprovação" : "Cancelar pedido de ajuste"}</button>` : "";
   const canEdit = admin || !["APROVADO", "AGENDADO", "PUBLICADO"].includes(p.status);
@@ -5194,9 +5196,10 @@ function agentPostHtml(p) {
       <div class="ap-body">
         <div class="ap-top"><strong>${escapeHtml(postOwner(p))}</strong><span class="badge ${st.cls}">${st.label}</span></div>
         <h3>${escapeHtml(p.title)}</h3>
-        <div class="ap-meta">${escapeHtml([when, p.format, p.objective].filter(Boolean).join(" · "))}</div>
+        <div class="ap-meta">${escapeHtml([when, p.channel, p.format, p.objective].filter(Boolean).join(" · "))}</div>
         ${late ? `<p class="ap-note red">A data deste post já passou.</p>` : ""}
         ${p.status === "MATERIAL" ? `<p class="ap-note yellow"><strong>Falta:</strong> ${escapeHtml(p.missingNote || "material")}</p>` : ""}
+        ${p.status === "APROVADO" ? (p.missingNote ? `<p class="ap-note red"><strong>Não foi agendado:</strong> ${escapeHtml(p.missingNote)}</p>` : `<p class="ap-note">Na fila. O agente agenda na próxima rodada.</p>`) : ""}
         ${p.status === "AJUSTES" && p.adjustmentNote ? `<p class="ap-note red"><strong>Você pediu:</strong> ${escapeHtml(p.adjustmentNote)}</p>` : ""}
         ${p.reviewNote ? `<p class="ap-note"><strong>Confira:</strong> ${escapeHtml(p.reviewNote)}</p>` : ""}
         ${p.strategy ? `<p class="ap-strategy">${escapeHtml(p.strategy)}</p>` : ""}
@@ -5208,15 +5211,16 @@ function agentPostHtml(p) {
 
 function renderAprovar() {
   const mine = DATA.contentPosts.filter(p => p.agentKey && (!contentClientFilter || p.clientId === contentClientFilter)).sort(byPublishDate);
-  const block = (title, statuses, empty) => {
-    const list = mine.filter(p => statuses.includes(p.status));
+  const block = (title, statuses, empty, only) => {
+    const list = mine.filter(p => statuses.includes(p.status) && (!only || only(p)));
     if (!list.length && !empty) return "";
     return `<div class="section-label">${title} (${list.length})</div>${list.length ? `<div class="ap-grid">${list.map(agentPostHtml).join("")}</div>` : `<p class="ap-empty">${empty}</p>`}`;
   };
   return block("Para aprovar", ["APROVACAO"], "Nenhum post esperando sua aprovação. Os novos aparecem aqui sozinhos.")
     + block("Falta material", ["MATERIAL"], "")
     + block("Em ajuste ou produção", ["AJUSTES", "PRODUCAO"], "")
-    + block("Aprovados, falta agendar", ["APROVADO"], "");
+    + block("Aprovados, na fila para agendar", ["APROVADO"], "")
+    + block("Agendados", ["AGENDADO"], "", p => !p.publishDate || p.publishDate >= localToday());
 }
 
 async function changePostStatus(id, status, note) {
@@ -5224,11 +5228,12 @@ async function changePostStatus(id, status, note) {
   if (!post) return;
   post.status = status;
   if (note !== undefined) post.adjustmentNote = note;
+  if (post.agentKey) post.missingNote = ""; // decisão nova: o aviso antigo do agendamento não vale mais
   const label = { APROVADO: "aprovou", AJUSTES: "pediu ajuste em", APROVACAO: "voltou para aprovação" }[status];
   logAudit(label, "Post", post.id, postOwner(post) + ": " + post.title);
   closeModal();
   await saveData();
-  showToast(status === "APROVADO" ? "Post aprovado." : status === "AJUSTES" ? "Pedido de ajuste enviado aos agentes." : "Post voltou para aprovação.");
+  showToast(status === "APROVADO" ? "Post aprovado. Ele será agendado na próxima rodada." : status === "AJUSTES" ? "Pedido de ajuste enviado aos agentes." : "Post voltou para aprovação.");
   renderView(currentView);
 }
 
@@ -5265,12 +5270,15 @@ function openAgentPost(post) {
 
 // ---------- Tela Agentes ----------
 function agentNextRun(a, now) {
-  const [h, m] = (a.runTime || "").split(":").map(Number);
-  if (a.kind !== "auto" || !a.enabled || Number.isNaN(h) || m === undefined) return null;
+  // Aceita vários horários no mesmo dia: "09:05,10:05".
+  const times = (a.runTime || "").split(",").map(t => t.split(":").map(Number)).filter(t => t.length === 2 && !t.some(Number.isNaN));
+  if (a.kind !== "auto" || !a.enabled || !times.length) return null;
   for (let i = 0; i < 62; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m);
-    const match = a.monthDay ? d.getDate() === a.monthDay : (a.days || []).includes(d.getDay());
-    if (match && d > now) return d;
+    for (const [h, m] of times) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m);
+      const match = a.monthDay ? d.getDate() === a.monthDay : (a.days || []).includes(d.getDay());
+      if (match && d > now) return d;
+    }
   }
   return null;
 }
@@ -5316,7 +5324,7 @@ function renderAgentes() {
       return `<div class="panel ag-card">
         <div class="ap-top"><strong>${escapeHtml(a.name)}</strong><span class="badge ${!a.enabled ? "badge-gray" : last ? st.cls : "badge-gray"}">${!a.enabled ? "Pausado" : last ? st.label : "Sem registro ainda"}</span></div>
         <p class="ag-desc">${escapeHtml(a.description)}</p>
-        <div class="ag-line"><span>Agenda</span><span>${escapeHtml([a.scheduleLabel, a.runTime].filter(Boolean).join(", "))}</span></div>
+        <div class="ag-line"><span>Agenda</span><span>${escapeHtml([a.scheduleLabel, (a.runTime || "").includes(",") ? "" : a.runTime].filter(Boolean).join(", "))}</span></div>
         <div class="ag-line"><span>Próxima</span><span>${a.next ? fmtWhen(a.next) : "-"}</span></div>
         <div class="ag-line"><span>Última</span><span>${last ? fmtWhen(new Date(last.startedAt)) : "-"}</span></div>
         ${last && last.summary ? `<p class="ag-summary">${escapeHtml(last.summary)}</p>` : ""}
@@ -5332,7 +5340,7 @@ function renderAgentes() {
     <div class="section-label">Ligar marcas aos clientes</div>
     <div class="panel followup-panel">
       <p class="ag-desc">Assim os posts dos agentes aparecem no cliente certo.</p>
-      ${info.brands.map(b => `<div class="followup-row"><div class="grow"><strong>${escapeHtml(b.name)}</strong></div>${b.isAgency ? `<span class="badge badge-gray">Agência</span>` : `
+      ${info.brands.map(b => `<div class="followup-row"><div class="grow"><strong>${escapeHtml(b.name)}</strong></div>${b.isAgency ? `<span class="badge badge-gray">${b.id === "maximizze" ? "Agência" : "Marca própria"}</span>` : `
         <select data-brand-client="${escapeHtml(b.id)}" aria-label="Cliente de ${escapeHtml(b.name)}" style="width:auto;max-width:240px;"><option value="">Escolha o cliente</option>${DATA.clients.map(c => `<option value="${c.id}" ${c.id === b.clientId ? "selected" : ""}>${escapeHtml(c.companyName)}</option>`).join("")}</select>`}</div>`).join("")}
     </div>`;
 }
