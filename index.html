@@ -1243,13 +1243,20 @@ let SYNC_ERRORS = [];
 let SAVE_CHAIN = Promise.resolve(true);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
+// Só entram os agentes da agência que rodam sozinhos; os de outros projetos ficam fora da tela e do sininho.
+function agencyAgentsOnly(info) {
+  const agents = info.agents.filter(a => a.kind === "auto" && (a.id === "social-media-planejamento-mensal" || a.id.endsWith("-maximizze")));
+  const ids = new Set(agents.map(a => a.id));
+  return { ...info, agents, runs: info.runs.filter(r => ids.has(r.agentId)) };
+}
+
 async function fetchData() {
   const agentInfo = fetchAgentInfo().catch(() => ({ state: "error", agents: [], runs: [], brands: [] }));
   const results = await Promise.all(
     TABLE_ORDER.map(([, table]) => sb.from(table).select("*").order("created_at", { ascending: true }))
   );
   const data = {};
-  data.agentInfo = await agentInfo;
+  data.agentInfo = agencyAgentsOnly(await agentInfo);
   TABLE_ORDER.forEach(([key], i) => {
     const { data: rows, error } = results[i];
     if (error) throw new Error(key + ": " + error.message);
@@ -5323,7 +5330,7 @@ async function hydratePush() {
   const state = await pushState().catch(() => "erro");
   if (!box.isConnected) return;
   const text = {
-    ligado: "Ligados neste aparelho. Você recebe um aviso quando chega algo novo e um lembrete por dia se algo ficar parado.",
+    ligado: "Ligados neste aparelho. Você é avisado de hora em hora, das 11h às 21h, enquanto houver algo esperando por você.",
     desligado: "Receba um aviso neste aparelho quando houver post para aprovar ou faltando material.",
     bloqueado: "As notificações deste site estão bloqueadas neste aparelho. Libere nas configurações do navegador ou do aplicativo e volte aqui.",
     instalar: "No iPhone, primeiro instale o aplicativo: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra pelo ícone e volte aqui.",
@@ -5409,11 +5416,6 @@ function renderAgentes() {
       </div>`;
     }).join("")}</div>
 
-    <div class="section-label">Trabalham quando você chama</div>
-    <div class="panel followup-panel">${info.agents.filter(a => a.kind === "demanda").map(a => `
-      <div class="followup-row"><div class="grow"><strong>${escapeHtml(a.name)}</strong><div class="next-action">${escapeHtml(a.description)}</div></div>
-      ${a.command ? `<button class="btn-ghost btn-sm" data-copy-command="${escapeHtml(a.command)}" type="button">Copiar pedido</button>` : ""}</div>`).join("")}</div>
-
     <div class="section-label">Ligar marcas aos clientes</div>
     <div class="panel followup-panel">
       <p class="ag-desc">Assim os posts dos agentes aparecem no cliente certo.</p>
@@ -5427,10 +5429,6 @@ function attachAgentesEvents() {
   hydratePush();
   content.querySelectorAll("[data-go-approve]").forEach(b => b.addEventListener("click", () => { contentMode = "aprovar"; contentClientFilter = ""; renderView("conteudo"); }));
   content.querySelectorAll("[data-open-agent-post]").forEach(b => b.addEventListener("click", () => openAgentPost(DATA.contentPosts.find(p => p.id === b.dataset.openAgentPost))));
-  content.querySelectorAll("[data-copy-command]").forEach(b => b.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copyCommand); showToast("Pedido copiado. Cole em uma conversa do Claude."); }
-    catch (e) { showToast("Não foi possível copiar."); }
-  }));
   content.querySelectorAll("[data-brand-client]").forEach(sel => sel.addEventListener("change", async () => {
     sel.disabled = true;
     const { data, error } = await sb.from("agent_brands").update({ client_id: sel.value || null }).eq("id", sel.dataset.brandClient).select();
