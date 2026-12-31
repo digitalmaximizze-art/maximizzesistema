@@ -450,7 +450,8 @@
   button.tm-one:hover { border-color: var(--bg-600); }
   .tm-one.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--bg-850)); }
   .tm-one svg { width: 100%; max-width: 150px; height: auto; display: block; overflow: visible; }
-  .tm-name { font-weight: 600; font-size: 13.5px; margin-top: 8px; }
+  .tm-name { font-family: var(--font-display); font-weight: 600; font-size: 16px; margin-top: 8px; }
+  .tm-job { font-size: 12px; color: var(--text-200); margin-bottom: 3px; }
   .tm-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-300); margin-top: 3px; }
   .tm-state i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-500); }
   .tm-one.on .tm-state { color: var(--c); font-weight: 600; }
@@ -458,7 +459,7 @@
   .tm-now { font-size: 12px; line-height: 1.35; color: var(--text-300); margin-top: 4px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .tm-one svg .z { opacity: 0; }
   .tm-one.off svg .bd { opacity: .72; }
-  @media (max-width: 640px) { .tm { padding: 14px 10px; } .tm-row { gap: 8px; justify-content: center; } .tm-one { flex: 0 1 calc(33.333% - 6px); padding: 8px 4px 10px; } .tm-name { font-size: 12.5px; } .tm-state, .tm-now { font-size: 11px; } }
+  @media (max-width: 640px) { .tm { padding: 14px 10px; } .tm-row { gap: 8px; justify-content: center; } .tm-one { flex: 0 1 calc(33.333% - 6px); padding: 8px 4px 10px; } .tm-name { font-size: 15px; } .tm-job, .tm-state, .tm-now { font-size: 11px; } }
   @media (prefers-reduced-motion: no-preference) {
     .tm-one.on .bd { animation: tmBob 1.1s ease-in-out infinite; }
     .tm-one.on .h1 { animation: tmType .42s ease-in-out infinite; }
@@ -5416,11 +5417,11 @@ function runStatus(run) {
 // ---------- Equipe: um personagem por agente ----------
 const PRODUCAO = "producao-maximizze";
 const TEAM = [
-  { id: "social", name: "Social media", agent: "social-media-planejamento-mensal", color: "#C6FF3D" },
-  { id: "copywriter", name: "Copywriter", agent: PRODUCAO, color: "#FFC400" },
-  { id: "designer", name: "Designer", agent: PRODUCAO, color: "#FF8A7A" },
-  { id: "editor", name: "Editor de vídeo", agent: PRODUCAO, color: "#7CC4FF" },
-  { id: "agendador", name: "Agendador", agent: "agendar-aprovados-maximizze", color: "#B9A5FF" },
+  { id: "social", name: "Malu", job: "Social media", agent: "social-media-planejamento-mensal", color: "#C6FF3D" },
+  { id: "copywriter", name: "Caio", job: "Copywriter", agent: PRODUCAO, color: "#FFC400" },
+  { id: "designer", name: "Nina", job: "Designer", agent: PRODUCAO, color: "#FF8A7A" },
+  { id: "editor", name: "Theo", job: "Editor de vídeo", agent: PRODUCAO, color: "#7CC4FF" },
+  { id: "agendador", name: "Tito", job: "Agendador", agent: "agendar-aprovados-maximizze", color: "#B9A5FF" },
 ];
 // Durante a execução, o resumo traz a etapa: "[designer] Star Gás 05/01: montando a arte".
 function runStep(r) {
@@ -5477,7 +5478,7 @@ function teamHtml(link) {
   return `<section class="panel tm" aria-label="Sua equipe de agentes">
     <div class="tm-head"><strong>Sua equipe</strong><span>${n ? n + " trabalhando agora" : "Todos descansando"}</span></div>
     <div class="tm-row">${team.map(t => `<${tag} class="tm-one ${t.on ? "on" : "off"}" style="--c:${t.color}" ${link ? 'type="button" data-go-agents' : ""}>${teamArt(t)}
-      <span class="tm-name">${t.name}</span><span class="tm-state"><i></i>${t.on ? "Trabalhando" : "Descansando"}</span><span class="tm-now">${escapeHtml(t.text)}</span></${tag}>`).join("")}</div>
+      <span class="tm-name">${t.name}</span><span class="tm-job">${t.job}</span><span class="tm-state"><i></i>${t.on ? "Trabalhando" : "Descansando"}</span><span class="tm-now">${escapeHtml(t.text)}</span></${tag}>`).join("")}</div>
   </section>`;
 }
 document.addEventListener("click", (e) => { if (DATA && e.target.closest && e.target.closest("[data-go-agents]")) renderView("agentes"); });
