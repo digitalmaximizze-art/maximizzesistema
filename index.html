@@ -4742,7 +4742,7 @@ function computeAlerts() {
   postsMissingMaterial().forEach(p => alerts.push({ label: "Falta material: " + postOwner(p) + ", " + shortDate(p.publishDate) + (p.missingNote ? " (" + p.missingNote + ")" : ""), view: "conteudo", mode: p.agentKey ? "aprovar" : null }));
   if (isAdmin()) postsNotScheduled().forEach(p => alerts.push({ label: "Não foi agendado: " + postOwner(p) + ", " + shortDate(p.publishDate) + " (" + p.missingNote + ")", view: "conteudo", mode: "aprovar" }));
   if (canView("colaboradores") && opSnap.capacity.overloaded.length) alerts.push({ label: opSnap.capacity.overloaded.length + " pessoa(s) acima do limite de clientes", view: "colaboradores" });
-  const postsSoon = DATA.contentPosts.filter(p => p.publishDate && p.publishDate >= localToday() && parseDate(p.publishDate) <= in5days && !["APROVADO", "AGENDADO", "PUBLICADO"].includes(p.status));
+  const postsSoon = DATA.contentPosts.filter(p => p.publishDate && p.publishDate >= localToday() && parseDate(p.publishDate) <= in5days && !["APROVADO", "AGENDADO", "PUBLICADO"].includes(p.status) && !postPaused(p));
   if (postsSoon.length) alerts.push({ label: postsSoon.length + " post(s) com data próxima ainda sem aprovação", view: "conteudo" });
 
   const budgetsDue = budgetsAwaitingReturn();
@@ -5675,7 +5675,7 @@ async function togglePause(button) {
   if (error || !data || !data.length) { console.warn("Pausa:", error); showToast("Não foi possível salvar. Confira a conexão e tente de novo."); button.disabled = false; return; }
   const now = DATA.agentInfo.brands.find(x => x.id === b.id);
   if (now) now.pausedAt = data[0].paused_at;
-  showToast(b.name + (data[0].paused_at ? " em pausa." : " voltou para a produção."));
+  showToast(b.name + (data[0].paused_at ? " em pausa." : " voltou para a produção.")); renderBell();
   if (currentView === "agentes") renderView("agentes");
 }
 
