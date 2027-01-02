@@ -431,6 +431,10 @@
   .ap-note.yellow { background: var(--warning-glow); }
   .ap-note.red { background: var(--alert-glow); }
   .ap-strategy { font-size: 12.5px; line-height: 1.45; color: var(--text-300); margin-top: 10px; }
+  .ap-prompt { margin-top: 10px; background: var(--bg-800); border: 1px solid var(--bg-700); border-radius: 6px; padding: 8px 10px; }
+  .ap-prompt-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+  .ap-prompt-top button { flex: none; min-height: 36px; padding: 6px 14px; }
+  .ap-prompt p { margin: 6px 0 0; max-height: 132px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; color: var(--text-200); white-space: pre-line; overflow-wrap: anywhere; user-select: all; }
   .ap-caption { margin-top: 10px; font-size: 13px; }
   .ap-caption summary { cursor: pointer; color: var(--text-300); font-size: 12.5px; padding: 4px 0; }
   .ap-caption > div { color: var(--text-200); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
@@ -5240,6 +5244,23 @@ async function hydrateMedia(root) {
 }
 
 // ---------- Cartao do post ----------
+// O aviso do post pode trazer prompts de imagem: cada um começa em "PROMPT DA IMAGEM:" e vira uma caixa com botão Copiar.
+function reviewNoteHtml(p) {
+  const parts = String(p.reviewNote || "").split(/^PROMPT DA IMAGEM([^:\n]{0,40}):/m);
+  const note = parts[0].trim();
+  let html = note ? `<p class="ap-note"><strong>Confira:</strong> ${escapeHtml(note)}</p>` : "";
+  for (let i = 1; i < parts.length; i += 2) {
+    const text = parts[i + 1].trim();
+    if (text) html += `<div class="ap-prompt"><div class="ap-prompt-top"><strong>Prompt da imagem${escapeHtml(parts[i])}</strong><button class="btn-ghost" data-ap-copy="${p.id}" type="button">Copiar</button></div><p tabindex="0">${escapeHtml(text)}</p></div>`;
+  }
+  return html;
+}
+async function copyPrompt(button) {
+  const box = button.closest(".ap-prompt").querySelector("p");
+  try { await navigator.clipboard.writeText(box.textContent); showToast("Prompt copiado."); }
+  catch (e) { getSelection().selectAllChildren(box); showToast("Não consegui copiar. O texto ficou selecionado: copie por ele."); }
+}
+
 function agentPostHtml(p) {
   const st = POST_STATUS[p.status] || POST_STATUS.IDEIA;
   const when = p.publishDate ? parseDate(p.publishDate).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }) + (p.publishTime ? ", " + p.publishTime : "") : "Sem data";
@@ -5261,7 +5282,7 @@ function agentPostHtml(p) {
         ${p.status === "MATERIAL" ? `<p class="ap-note yellow"><strong>Falta:</strong> ${escapeHtml(p.missingNote || "material")}</p>` : ""}
         ${p.status === "APROVADO" ? (p.missingNote ? `<p class="ap-note red"><strong>Não foi agendado:</strong> ${escapeHtml(p.missingNote)}</p>` : `<p class="ap-note">Na fila. O agente agenda na próxima rodada.</p>`) : ""}
         ${p.status === "AJUSTES" && p.adjustmentNote ? `<p class="ap-note red"><strong>Você pediu:</strong> ${escapeHtml(p.adjustmentNote)}</p>` : ""}
-        ${p.reviewNote ? `<p class="ap-note"><strong>Confira:</strong> ${escapeHtml(p.reviewNote)}</p>` : ""}
+        ${reviewNoteHtml(p)}
         ${p.strategy ? `<p class="ap-strategy">${escapeHtml(p.strategy)}</p>` : ""}
         ${p.caption ? `<details class="ap-caption" ${p.status === "APROVACAO" ? "open" : ""}><summary>Legenda</summary><div>${escapeHtml(p.caption)}</div></details>` : ""}
         <div class="ap-actions">${actions}${canEdit ? `<button class="auth-link ap-edit" data-ap-edit="${p.id}" type="button">Editar textos</button>` : ""}</div>
@@ -5317,6 +5338,7 @@ function openAdjustModal(id) {
 function attachAgentPostEvents(root) {
   const on = (attr, fn) => root.querySelectorAll("[" + attr + "]").forEach(b => b.addEventListener("click", () => { fn(b.getAttribute(attr), b); }));
   on("data-ap-approve", (id, b) => { b.disabled = true; changePostStatus(id, "APROVADO", ""); });
+  on("data-ap-copy", (id, b) => copyPrompt(b));
   on("data-ap-adjust", (id) => openAdjustModal(id));
   on("data-ap-undo", (id) => changePostStatus(id, "APROVACAO", ""));
   on("data-ap-edit", (id) => openPostModal(DATA.contentPosts.find(p => p.id === id), null, true));
