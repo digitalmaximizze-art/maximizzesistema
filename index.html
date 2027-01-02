@@ -503,6 +503,12 @@
   .dir-answer:not(:empty) { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--bg-800); }
   .dir-q { display: block; font-size: 14px; margin-bottom: 4px; }
   .dir .text-btn { text-align: left; }
+  .dir-role { font-size: 12px; color: var(--text-300); }
+  .dir-open { margin-top: 12px; }
+  .ceo-sec { padding: 12px 0; }
+  .ceo-sec h3 { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .ceo-sec + .ceo-sec { border-top: 1px solid var(--bg-700); }
+  .ceo-sec summary { cursor: pointer; font-size: 13px; color: var(--text-200); padding: 10px 0; }
   @media (max-width: 640px) { .dir-art.tm-one { flex-basis: 92px; } .dir-chips button { min-height: 40px; } }
   .ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; align-items: start; }
   .ag-card { padding: 16px; min-width: 0; }
@@ -5682,6 +5688,7 @@ async function togglePause(button) {
 // ---------- Diretor: responde sobre a produção com os dados da tela ----------
 let DIR_Q = ""; // pergunta aberta; continua aberta quando a tela se atualiza
 const DIR_QUESTIONS = [
+  ["panorama", "Panorama da agência"],
   ["depende", "O que depende de mim?"], ["saem", "O que sai nos próximos 7 dias?"], ["fizeram", "O que os agentes fizeram?"],
   ["errado", "Deu algo errado?"], ["quando", "Quando cada um trabalha?"], ["processo", "Como funciona o processo?"]];
 const DIR_STATUS = { PRODUCAO: "em produção", MATERIAL: "falta material", APROVACAO: "espera sua aprovação", AJUSTES: "em ajuste com os agentes", APROVADO: "aprovado, vai ser agendado", AGENDADO: "agendado" };
@@ -5726,6 +5733,13 @@ function dirHeadline() {
   return { cls: bad ? "badge-red" : soon ? "badge-yellow" : "badge-green", label: bad ? "Precisa de atenção" : soon ? "Prazo apertado" : "Em dia",
     text: wait + (bad ? ` ${bad === 1 ? "Há 1 problema" : "Há " + bad + " problemas"} para ver.` : soon ? " O prazo mais próximo vence em menos de 24 horas." : "") + (off.length ? " Em pausa: " + off.join(", ").replace(/, ([^,]*)$/, " e $1") + "." : "") };
 }
+function ceoHeadline() {
+  const h = dirHeadline(), c = ceoData(), n = (q, one, many) => q + " " + (q === 1 ? one : many), extra = [];
+  if (c.overdue) extra.push(n(c.overdue, "mensalidade em atraso", "mensalidades em atraso"));
+  if (c.late) extra.push(n(c.late, "tarefa ou projeto fora do prazo", "tarefas ou projetos fora do prazo"));
+  const bad = extra.length > 0;
+  return { acts: c.acts, cls: bad ? "badge-red" : h.cls, label: bad ? "Precisa de atenção" : h.label, text: h.text + (bad ? " Na agência: " + extra.join(" e ") + "." : "") };
+}
 function dirRow(p, text) {
   return `<div class="followup-row"><div class="grow"><button class="text-btn" data-dir-post="${p.id}" type="button">${escapeHtml(postOwner(p))}, ${escapeHtml(dirWhen(p))}: ${escapeHtml(p.title)}</button><div class="next-action">${escapeHtml(text)}</div></div></div>`;
 }
@@ -5739,6 +5753,7 @@ function dirStep(p) {
 }
 function dirAnswer(q) {
   const today = localToday(), no = (t) => `<p class="ag-desc">${t}</p>`;
+  if (q === "panorama") return ceoPanoramaHtml();
   if (q === "depende") { const l = dirPending(); return l.length ? l.map(p => dirRow(p, dirStep(p))).join("") : no("Nada. Está tudo com a equipe."); }
   if (q === "saem") {
     const end = localDay(new Date(Date.now() + 7 * 86400000)), l = dirPosts().filter(p => p.publishDate >= today && p.publishDate <= end);
@@ -5765,13 +5780,14 @@ function dirAnswer(q) {
 }
 function directorHtml(compact) {
   if (!DATA.agentInfo || DATA.agentInfo.state !== "ready" || !canView("agentes")) return "";
-  const h = dirHeadline(), brands = DATA.agentInfo.brands.map(b => ["m:" + b.id, b.name]);
+  const h = ceoHeadline(), brands = DATA.agentInfo.brands.map(b => ["m:" + b.id, b.name]);
   const chip = ([id, t]) => `<button class="filter-chip ${DIR_Q === id ? "active" : ""}" data-dir-q="${escapeHtml(id)}" aria-pressed="${DIR_Q === id}" type="button">${escapeHtml(t)}</button>`;
   const title = (DIR_QUESTIONS.concat(brands).find(x => x[0] === DIR_Q) || [])[1];
-  return `<section class="panel dir" aria-label="Diretor">
+  return `<section class="panel dir" aria-label="Diretor Geral">
     <div class="dir-top"><div class="dir-art tm-one on" style="--c:#FF9A3D">${teamArt({ id: "diretor", color: "#FF9A3D", on: true })}</div>
-      <div class="dir-say"><div class="dir-name"><strong>Diretor</strong><span class="badge ${h.cls}">${h.label}</span></div><p>${escapeHtml(h.text)}</p>
-      ${compact ? `<button class="btn-ghost btn-sm" data-go-agents type="button">Perguntar ao diretor</button>` : ""}</div></div>
+      <div class="dir-say"><div class="dir-name"><strong>Diretor Geral</strong><span class="dir-role">CEO</span><span class="badge ${h.cls}">${h.label}</span></div><p>${escapeHtml(h.text)}</p>
+      </div></div>
+    ${compact ? `${h.acts.length ? `<div class="dir-answer"><strong class="dir-q">Prioridades agora</strong>${h.acts.slice(0, 3).map(ceoItem).join("")}</div>` : ""}<button class="btn-ghost btn-sm dir-open" data-ceo-open type="button">Ver panorama da agência</button>` : ""}
     ${compact ? "" : `<div class="dir-chips">${DIR_QUESTIONS.map(chip).join("")}</div><div class="dir-chips"><span>Como está:</span>${brands.map(chip).join("")}</div>
     <div class="dir-answer" aria-live="polite">${title ? `<strong class="dir-q">${escapeHtml(title)}</strong>${dirAnswer(DIR_Q)}` : ""}</div>`}
   </section>`;
@@ -5781,12 +5797,160 @@ document.addEventListener("click", (e) => {
   const q = e.target.closest("[data-dir-q]"), post = e.target.closest("[data-dir-post]"), pause = e.target.closest("[data-pause]");
   if (pause) togglePause(pause);
   if (post) openAgentPost(DATA.contentPosts.find(p => p.id === post.dataset.dirPost));
+  const go = e.target.closest("[data-ceo-go]");
+  if (go) { if (go.dataset.ceoGo === "conteudo") { contentMode = "aprovar"; contentClientFilter = ""; } renderView(go.dataset.ceoGo); return; }
+  if (e.target.closest("[data-ceo-open]")) { DIR_Q = "panorama"; renderView("agentes"); document.querySelector(".dir").scrollIntoView({ block: "start" }); return; }
+  if (e.target.closest("[data-ceo-copy]")) { ceoCopy(); return; }
   if (!q) return;
   const id = q.dataset.dirQ; DIR_Q = DIR_Q === id ? "" : id;
   const tmp = document.createElement("div"); tmp.innerHTML = directorHtml(false);
   q.closest(".dir").replaceWith(tmp.firstElementChild);
   const back = [...document.querySelectorAll("[data-dir-q]")].find(x => x.dataset.dirQ === id); if (back) back.focus();
 });
+
+// ---------- Diretor Geral (CEO): panorama da agência inteira ----------
+// Só lê o que está cadastrado. Cada item: { t: título, x: detalhe, v: tela que resolve, p: post, w: peso para priorizar }.
+function ceoData() {
+  const today = localToday(), in7 = addDays(today, 7), in30 = addDays(today, 30), month = monthLabelNow();
+  const n = (q, one, many) => q + " " + (q === 1 ? one : many), day = (d) => shortDate(d);
+  const sum = (l, f) => l.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+  const client = (id) => (DATA.clients.find(c => c.id === id) || {}).companyName || "";
+  const person = (id) => (DATA.employees.find(e => e.id === id) || {}).name || "sem responsável";
+  const served = DATA.clients.filter(c => c.status === "ATIVO" || c.status === "INADIMPLENTE");
+  const openValue = (p) => Number(p.value) - (p.status === "PARCIAL" ? Number(p.paidValue || 0) : 0);
+  const overdue = DATA.payments.filter(p => p.status === "ATRASADO" || ((p.status === "PENDENTE" || p.status === "PARCIAL") && p.dueDate && p.dueDate < today));
+  const openTasks = DATA.tasks.filter(t => t.status !== "CONCLUIDO"), lateTasks = openTasks.filter(t => t.deadline && t.deadline < today);
+  const openProjects = DATA.projects.filter(p => p.status !== "CONCLUIDO" && p.status !== "CANCELADO"), lateProjects = openProjects.filter(p => p.deadline && p.deadline < today);
+  const live = DATA.contracts.filter(c => c.status === "ATIVO" || c.status === "EM_RENOVACAO");
+  const ending = live.filter(c => c.endDate && !c.autoRenew && c.endDate <= in30);
+  const load = employeeLoad(), op = operationSnapshot(), budgetsDue = budgetsAwaitingReturn(), problems = dirProblems(), posts = dirPending();
+  const fin = computeFinanceiro("este_mes"), prev = computeFinanceiro("mes_anterior");
+  const expected = sum(DATA.payments.filter(p => p.competencia === month && p.status !== "CANCELADO"), p => p.value);
+  const received = sum(DATA.payments.filter(p => p.competencia === month && (p.status === "PAGO" || p.status === "PARCIAL")), p => p.paidValue || p.value);
+  const noCosts = !DATA.agencyCosts.length && !DATA.employeePayments.length;
+  const endText = (c) => c.endDate < today ? `contrato venceu em ${day(c.endDate)}` : `contrato vence em ${day(c.endDate)}`;
+
+  // 2. Clientes: todos os motivos juntos, do mais grave para o menos grave
+  const attention = served.map(c => {
+    const why = []; let w = 0; const add = (weight, text) => { why.push(text); w += weight; };
+    const pay = overdue.filter(p => p.clientId === c.id); if (pay.length) add(50, `${fmtBRL(sum(pay, openValue))} em atraso`);
+    const ct = ending.filter(x => x.clientId === c.id)[0]; if (ct) add(ct.endDate < today ? 45 : 30, endText(ct));
+    const lt = lateTasks.filter(t => t.clientId === c.id).length; if (lt) add(25, n(lt, "tarefa atrasada", "tarefas atrasadas"));
+    const lp = lateProjects.filter(p => p.clientId === c.id).length; if (lp) add(25, n(lp, "projeto atrasado", "projetos atrasados"));
+    const pp = problems.filter(([p]) => p && p.clientId === c.id).length; if (pp) add(35, n(pp, "post com problema", "posts com problema"));
+    if (!live.some(x => x.clientId === c.id)) add(10, "sem contrato ativo no sistema");
+    if (!(c.monthlyValue > 0)) add(5, "sem valor mensal cadastrado");
+    return { t: c.companyName, x: why.join("; ") + ".", v: pay.length ? "mensalidades" : ct ? "contratos" : lt ? "tarefas" : lp ? "projetos" : pp ? "conteudo" : "clientes", w };
+  }).filter(i => i.w).sort((a, b) => b.w - a.w);
+
+  const rank = { URGENTE: 0, ALTA: 1, MEDIA: 2, BAIXA: 3 };
+  const taskItem = (t) => ({ t: t.title, x: [client(t.clientId), person(t.responsibleId), "prioridade " + ((TASK_PRIORITY_LABELS[t.priority] || {}).label || "não definida").toLowerCase(), t.deadline ? "prazo " + day(t.deadline) : "sem prazo"].filter(Boolean).join(", ") + ".", v: "tarefas" });
+  const pending = [
+    ...posts.map(p => ({ t: `${postOwner(p)}, ${dirWhen(p)}: ${p.title}`, x: dirStep(p), p: p.id })),
+    ...budgetsDue.map(b => ({ t: "Orçamento para cobrar retorno: " + budgetPartyName(b), x: `Retorno previsto para ${day(b.followUpDate)}.`, v: "orcamentos" })),
+    ...op.leadsDue.map(l => ({ t: "Contato para retornar: " + (l.company || l.name), x: `Previsto para ${day(l.nextContactDate)}.`, v: "leads" })),
+    ...openTasks.filter(t => !lateTasks.includes(t)).sort((a, b) => (rank[a.priority] ?? 4) - (rank[b.priority] ?? 4) || (a.deadline || "9").localeCompare(b.deadline || "9")).map(taskItem)];
+
+  const due = [
+    ...problems.filter(([p]) => p).map(([p, t]) => ({ t: `${postOwner(p)}: ${p.title}`, x: t, p: p.id, k: "0" })),
+    ...lateTasks.map(t => ({ ...taskItem(t), t: "Tarefa atrasada: " + t.title, k: t.deadline })),
+    ...lateProjects.map(p => ({ t: "Projeto atrasado: " + p.name, x: `${client(p.clientId)}, ${person(p.responsibleId)}, prazo ${day(p.deadline)}.`, v: "projetos", k: p.deadline })),
+    ...overdue.map(p => ({ t: "Mensalidade em atraso: " + client(p.clientId), x: `${fmtBRL(openValue(p))}, venceu em ${day(p.dueDate)}.`, v: "mensalidades", k: p.dueDate || "0" })),
+    ...ending.map(c => ({ t: client(c.clientId), x: endText(c)[0].toUpperCase() + endText(c).slice(1) + ", sem renovação automática.", v: "contratos", k: c.endDate })),
+    ...openTasks.filter(t => t.deadline && t.deadline >= today && t.deadline <= in7).map(t => ({ ...taskItem(t), t: "Vence em até 7 dias: " + t.title, k: t.deadline })),
+    ...openProjects.filter(p => p.deadline && p.deadline >= today && p.deadline <= in7).map(p => ({ t: "Projeto vence em até 7 dias: " + p.name, x: `${client(p.clientId)}, prazo ${day(p.deadline)}.`, v: "projetos", k: p.deadline })),
+  ].sort((a, b) => a.k.localeCompare(b.k));
+
+  const since = new Date(Date.now() - 7 * 86400000), ids = [...new Set(TEAM.map(t => t.agent))];
+  const team = [
+    ...ids.map(id => {
+      const a = DATA.agentInfo.agents.find(x => x.id === id), runs = DATA.agentInfo.runs.filter(r => r.agentId === id), who = TEAM.filter(t => t.agent === id).map(t => t.name).join(", ").replace(/, ([^,]*)$/, " e $1");
+      const week = runs.filter(r => new Date(r.startedAt) >= since).length, last = runs[0];
+      return { t: who, x: last ? `${n(week, "execução registrada", "execuções registradas")} em 7 dias. Última, ${fmtWhen(new Date(last.startedAt))}: ${runStatus(last).label.toLowerCase()}. ${runStep(last).text}` : a ? "Nenhuma execução registrada ainda." : "Agente não encontrado no sistema." };
+    }),
+    ...load.people.map(({ employee: e, count }) => {
+      const mine = DATA.tasks.filter(t => t.responsibleId === e.id), lt = mine.filter(t => lateTasks.includes(t)).length, done = mine.filter(t => t.status === "CONCLUIDO").length;
+      return { t: e.name + (e.role ? ", " + e.role : ""), x: `${count} de ${n(load.limit, "cliente", "clientes")}; ${n(mine.length - done, "tarefa aberta", "tarefas abertas")}, ${n(lt, "atrasada", "atrasadas")}, ${n(done, "concluída", "concluídas")}.`, v: "colaboradores" };
+    })];
+
+  const list = (l) => l.slice(0, 4).join(", ") + (l.length > 4 ? ` e mais ${l.length - 4}` : "");
+  const issues = [
+    ...problems.filter(([p]) => !p).map(([, t]) => ({ t: "Agente com falha", x: t, v: "agentes" })),
+    ...load.overloaded.map(p => ({ t: "Sobrecarga: " + p.employee.name, x: `Atende ${p.count} clientes; o limite é ${load.limit}.`, v: "colaboradores" }))];
+  const orphan = openTasks.filter(t => !t.responsibleId); if (orphan.length) issues.push({ t: n(orphan.length, "tarefa sem responsável", "tarefas sem responsável"), x: list(orphan.map(t => t.title)) + ".", v: "tarefas" });
+  const nodate = openTasks.filter(t => !t.deadline); if (nodate.length) issues.push({ t: n(nodate.length, "tarefa sem prazo", "tarefas sem prazo"), x: list(nodate.map(t => t.title)) + ".", v: "tarefas" });
+  if (load.unassigned.length) issues.push({ t: n(load.unassigned.length, "cliente sem equipe definida", "clientes sem equipe definida"), x: list(load.unassigned.map(c => c.companyName)) + ".", v: "clientes" });
+  const margins = noCosts ? [] : rentabilidadePorCliente().filter(r => r.mensalidade > 0), min = Number(DATA.settings.minMargin) || 0;
+  margins.filter(r => r.margem < min).forEach(r => issues.push({ t: "Margem baixa: " + r.client.companyName, x: `Margem estimada de ${Math.round(r.margem)}%, abaixo do mínimo de ${min}%. Os custos são divididos por igual entre os clientes.`, v: "financeiro" }));
+  if (noCosts) issues.push({ t: "Custos não cadastrados", x: "Sem custos fixos nem pagamentos da equipe, não dá para saber o lucro real nem a rentabilidade por cliente.", v: "custos" });
+  if (!DATA.tasks.length) issues.push({ t: "Nenhuma tarefa cadastrada", x: "Não consigo avaliar produtividade nem atrasos fora da produção de posts.", v: "tarefas" });
+  issues.push({ t: "Satisfação dos clientes", x: "O sistema não registra satisfação. Não tenho como afirmar se estão satisfeitos." });
+
+  const chances = [], norm = (s) => normalizeText(s).trim();
+  const sent = DATA.budgets.filter(b => b.status === "ENVIADO"); if (sent.length) chances.push({ t: n(sent.length, "orçamento esperando resposta", "orçamentos esperando resposta"), x: list(sent.map(budgetPartyName)) + ".", v: "orcamentos" });
+  const hot = DATA.leads.filter(l => ["REUNIAO_AGENDADA", "PROPOSTA_ENVIADA", "NEGOCIACAO"].includes(l.stage)), hotValue = sum(hot, l => l.estimatedValue);
+  if (hot.length) chances.push({ t: n(hot.length, "negociação em andamento", "negociações em andamento"), x: list(hot.map(l => l.company || l.name)) + (hotValue ? `. Valor estimado: ${fmtBRL(hotValue)}.` : "."), v: "leads" });
+  served.filter(c => (c.services || []).length).forEach(c => {
+    const miss = DATA.services.filter(s => s.name && s.status !== "INATIVO" && !c.services.some(x => norm(x) === norm(s.name))).map(s => s.name);
+    if (miss.length) chances.push({ t: "Serviços que " + c.companyName + " ainda não tem", x: list(miss) + ".", v: "clientes" });
+  });
+  if (load.freeSlots) chances.push({ t: "Espaço para crescer", x: `A equipe ainda comporta ${n(load.freeSlots, "cliente", "clientes")} dentro do limite definido.`, v: "colaboradores" });
+  const back = DATA.clients.filter(c => c.status === "PAUSADO" || c.status === "INATIVO"); if (back.length) chances.push({ t: n(back.length, "cliente parado para reconquistar", "clientes parados para reconquistar"), x: list(back.map(c => c.companyName)) + ".", v: "clientes" });
+
+  // 8. Próximas ações, por impacto e urgência. "ok" marca o que só você decide.
+  const acts = [], act = (w, t, x, v, ok, p) => acts.push({ w, t, x: x + (ok ? " Precisa da sua aprovação." : ""), v, p });
+  const firstPost = problems.find(([p]) => p); if (firstPost) act(100, `Resolver o post de ${postOwner(firstPost[0])}`, firstPost[1], null, false, firstPost[0].id);
+  posts.filter(p => !problems.some(([x]) => x === p)).slice(0, 2).forEach(p => { const l = approveBy(p), h = l ? (l - Date.now()) / 3600000 : 99; act(h < 24 ? 95 : 70, (p.status === "MATERIAL" ? "Enviar o material de " : "Aprovar o post de ") + postOwner(p), dirStep(p), null, false, p.id); });
+  if (overdue.length) act(90, "Cobrar mensalidades em atraso", `${fmtBRL(sum(overdue, openValue))} de ${n(new Set(overdue.map(p => p.clientId)).size, "cliente", "clientes")}.`, "mensalidades", true);
+  if (ending.length) act(ending.some(c => c.endDate < today) ? 88 : 75, "Renovar contratos", list(ending.map(c => `${client(c.clientId)} (${endText(c).replace("contrato ", "")})`)) + ".", "contratos", true);
+  if (problems.some(([p]) => !p)) act(85, "Verificar o agente com falha", "A última execução não terminou bem.", "agentes");
+  if (lateTasks.length) act(80, "Destravar tarefas atrasadas", `${list(lateTasks.map(t => t.title))}. Defina novo prazo ou redistribua.`, "tarefas");
+  if (budgetsDue.length) act(78, "Cobrar resposta de orçamentos", list(budgetsDue.map(budgetPartyName)) + ".", "orcamentos", true);
+  if (op.leadsDue.length) act(74, "Retornar contatos comerciais", list(op.leadsDue.map(l => l.company || l.name)) + ".", "leads");
+  if (load.overloaded.length) act(65, "Aliviar quem está sobrecarregado", list(load.overloaded.map(p => p.employee.name)) + ".", "colaboradores", true);
+  if (noCosts) act(55, "Cadastrar os custos da agência", "É o que falta para enxergar lucro e rentabilidade.", "custos");
+  const nocontract = served.filter(c => !live.some(x => x.clientId === c.id)); if (nocontract.length) act(50, "Registrar contratos que faltam", list(nocontract.map(c => c.companyName)) + ".", "contratos", true);
+  if (orphan.length || nodate.length) act(45, "Organizar as tarefas", "Dar responsável e prazo ao que está solto.", "tarefas");
+  if (load.unassigned.length) act(40, "Definir a equipe de cada cliente", list(load.unassigned.map(c => c.companyName)) + ".", "clientes");
+  acts.sort((a, b) => b.w - a.w);
+
+  const monthPosts = DATA.contentPosts.filter(p => (p.publishDate || "").slice(0, 7) === month), ready = monthPosts.filter(p => p.status === "AGENDADO" || p.status === "PUBLICADO").length, off = DATA.agentInfo.brands.filter(b => b.pausedAt).map(b => b.name);
+  const general = [
+    { t: "Clientes", x: `${n(served.length, "atendido", "atendidos")}, ${n(attention.length, "precisa de atenção", "precisam de atenção")}.`, v: "clientes" },
+    { t: "Produção de posts do mês", x: `${monthPosts.length} no sistema, ${n(ready, "agendado ou publicado", "agendados ou publicados")}, ${n(posts.length, "esperando você", "esperando você")}.` + (off.length ? " Em pausa: " + off.join(", ") + "." : ""), v: "conteudo" },
+    { t: "Tarefas", x: `${n(openTasks.length, "aberta", "abertas")}, ${n(lateTasks.length, "atrasada", "atrasadas")}.`, v: "tarefas" },
+    { t: "Financeiro do mês", x: `Previsto ${fmtBRL(expected)}, recebido ${fmtBRL(received)}, em atraso ${fmtBRL(sum(overdue, openValue))} (todos os meses). Saldo do mês até agora: ${fmtBRL(fin.saldo)}.`, v: "financeiro" },
+    { t: "Mês anterior", x: `Entradas ${fmtBRL(prev.totalEntradas)}, saídas ${fmtBRL(prev.totalSaidas)}, saldo ${fmtBRL(prev.saldo)}.`, v: "financeiro" },
+    { t: "Comercial", x: `${n(hot.length, "negociação em andamento", "negociações em andamento")}, ${n(sent.length, "orçamento sem resposta", "orçamentos sem resposta")}, ${n(op.leadsDue.length, "contato para retornar", "contatos para retornar")}.`, v: "leads" }];
+  if (DATA.isDemo) general.unshift({ t: "Atenção", x: "Há dados de demonstração no sistema, e eles entram nestes números." });
+
+  return { acts, late: lateTasks.length + lateProjects.length, overdue: overdue.length, attention: attention.length, sections: [
+    ["1. Situação geral", general, ""],
+    ["2. Clientes que precisam de atenção", attention, "Nenhum cliente com pendência no sistema."],
+    ["3. Tarefas pendentes", pending, "Nada pendente no sistema."],
+    ["4. Prazos e atrasos", due, "Nenhum atraso e nada vencendo nos próximos 7 dias."],
+    ["5. Desempenho da equipe", team, "Nenhuma equipe cadastrada."],
+    ["6. Problemas identificados", issues, "Nenhum problema identificado."],
+    ["7. Oportunidades", chances, "Nenhuma oportunidade registrada no sistema."],
+    ["8. Recomendações e próximas ações", acts.map((a, i) => ({ ...a, t: `${i + 1}. ${a.t}` })), "Nada urgente. Mantenha o ritmo."]] };
+}
+function ceoItem(i) {
+  const go = i.p ? `data-dir-post="${escapeHtml(i.p)}"` : i.v ? `data-ceo-go="${i.v}"` : "";
+  return `<div class="followup-row"><div class="grow">${go ? `<button class="text-btn" ${go} type="button">${escapeHtml(i.t)}</button>` : `<strong>${escapeHtml(i.t)}</strong>`}<div class="next-action">${escapeHtml(i.x)}</div></div></div>`;
+}
+function ceoPanoramaHtml() {
+  const CAP = 6;
+  return ceoData().sections.map(([title, items, empty]) => `<div class="ceo-sec"><h3>${title}</h3>${items.length ? items.slice(0, CAP).map(ceoItem).join("") + (items.length > CAP ? `<details><summary>Ver mais ${items.length - CAP}</summary>${items.slice(CAP).map(ceoItem).join("")}</details>` : "") : `<p class="ag-desc">${empty}</p>`}</div>`).join("")
+    + `<button class="btn-ghost btn-sm" data-ceo-copy type="button">Copiar relatório</button>`;
+}
+// Mesmo relatório em texto: para copiar e para o diretor no Claude ler.
+function ceoText() {
+  return `PANORAMA DA AGÊNCIA, ${new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}\n\n` + ceoData().sections.map(([t, items, empty]) => t.toUpperCase() + "\n" + (items.length ? items.map(i => `- ${i.t}${/[:?!.]$/.test(i.t) ? "" : ":"} ${i.x}`).join("\n") : empty)).join("\n\n");
+}
+async function ceoCopy() {
+  try { await navigator.clipboard.writeText(ceoText()); showToast("Relatório copiado."); }
+  catch (e) { showToast("Não consegui copiar. Tente de novo."); }
+}
 
 // ---------- Concorrentes que a espiã vigia ----------
 const RIVALS_MAX = 5;
