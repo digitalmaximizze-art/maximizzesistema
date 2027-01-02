@@ -490,6 +490,20 @@
   @keyframes tmGlow { 50% { opacity: .5; } }
   @keyframes tmBreath { 50% { transform: scaleY(1.03); } }
   @keyframes tmZ { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translate(6px, -10px); } }
+  .dir { padding: 16px; margin-bottom: 20px; }
+  .dir-top { display: flex; align-items: center; gap: 16px; }
+  .dir-art.tm-one { flex: 0 0 112px; padding: 6px; }
+  .dir-say { min-width: 0; }
+  .dir-name { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .dir-name strong { font-family: var(--font-display); font-size: 18px; }
+  .dir-say p { font-size: 14px; line-height: 1.5; color: var(--text-200); margin: 6px 0 0; }
+  .dir-say button { margin-top: 10px; }
+  .dir-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .dir-chips span { font-size: 12.5px; color: var(--text-300); }
+  .dir-answer:not(:empty) { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--bg-800); }
+  .dir-q { display: block; font-size: 14px; margin-bottom: 4px; }
+  .dir .text-btn { text-align: left; }
+  @media (max-width: 640px) { .dir-art.tm-one { flex-basis: 92px; } .dir-chips button { min-height: 40px; } }
   .ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; align-items: start; }
   .ag-card { padding: 16px; min-width: 0; }
   .ag-kpi { text-align: left; color: inherit; font: inherit; }
@@ -2070,7 +2084,7 @@ async function renderViewContent(view) {
 function operationSnapshot() {
   const today = localToday();
   const leadsDue = DATA.leads.filter(l => l.nextContactDate && l.nextContactDate <= today && l.stage !== "FECHADO" && l.stage !== "PERDIDO");
-  const postsApproval = DATA.contentPosts.filter(p => p.status === "APROVACAO");
+  const postsApproval = DATA.contentPosts.filter(p => p.status === "APROVACAO" && !postPaused(p));
   const lateTasks = DATA.tasks.filter(t => t.deadline && t.deadline < today && t.status !== "CONCLUIDO");
   return { leadsDue, postsApproval, lateTasks, capacity: employeeLoad() };
 }
@@ -2112,6 +2126,7 @@ function renderDashboard() {
     <div class="page-title">Dashboard</div>
     <div class="page-sub">Visão geral da agência neste mês ${DATA.isDemo ? "&middot; dados demonstrativos" : ""}</div>
 
+    ${directorHtml(true)}
     ${teamHtml(true)}
     ${canFinance() ? `
     <div class="section-label">Financeiro</div>
@@ -5213,9 +5228,9 @@ function postOwner(p) {
   return (client && client.companyName) || p.brandName || "-";
 }
 const byPublishDate = (a, b) => (a.publishDate || "9").localeCompare(b.publishDate || "9");
-function postsToApprove() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVACAO").sort(byPublishDate); }
-function postsMissingMaterial() { return DATA.contentPosts.filter(p => p.status === "MATERIAL" && !(p.uploads && p.uploads.length)).sort(byPublishDate); }
-function postsNotScheduled() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVADO" && p.missingNote).sort(byPublishDate); }
+function postsToApprove() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVACAO" && !postPaused(p)).sort(byPublishDate); }
+function postsMissingMaterial() { return DATA.contentPosts.filter(p => p.status === "MATERIAL" && !(p.uploads && p.uploads.length) && !postPaused(p)).sort(byPublishDate); }
+function postsNotScheduled() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVADO" && p.missingNote && !postPaused(p)).sort(byPublishDate); }
 function shortDate(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "sem data"; }
 
 // ---------- Arte e video (area privada, link temporario) ----------
@@ -5257,7 +5272,7 @@ const UPLOAD_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "w
 const UPLOAD_MAX = 10, UPLOAD_MB = 50;
 const UPLOAD_STATE = new Map(); // post -> { busy, error }
 function uploadHtml(p) {
-  if (p.status !== "MATERIAL" || !p.agentKey || !isAdmin() || !Array.isArray(p.uploads)) return "";
+  if (p.status !== "MATERIAL" || postPaused(p) || !p.agentKey || !isAdmin() || !Array.isArray(p.uploads)) return "";
   const st = UPLOAD_STATE.get(p.id) || {};
   const list = p.uploads;
   const reels = p.format === "Reels";
@@ -5380,7 +5395,8 @@ function agentPostHtml(p) {
   const when = p.publishDate ? parseDate(p.publishDate).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }) + (p.publishTime ? ", " + p.publishTime : "") : "Sem data";
   const late = p.publishDate && p.publishDate < localToday() && ["APROVACAO", "AJUSTES", "MATERIAL", "APROVADO"].includes(p.status);
   const admin = isAdmin();
-  const actions = !admin ? "" : p.status === "APROVACAO" ? `
+  const paused = postPaused(p);
+  const actions = !admin || paused ? "" : p.status === "APROVACAO" ? `
       <button class="btn-primary" data-ap-approve="${p.id}" type="button">Aprovar e agendar</button>
       <button class="btn-ghost" data-ap-adjust="${p.id}" type="button">Pedir ajuste</button>`
     : (p.status === "APROVADO" || p.status === "AJUSTES") ? `<button class="btn-ghost" data-ap-undo="${p.id}" type="button">${p.status === "APROVADO" ? "Desfazer aprovação" : "Cancelar pedido de ajuste"}</button>` : "";
@@ -5392,9 +5408,10 @@ function agentPostHtml(p) {
         <div class="ap-top"><strong>${escapeHtml(postOwner(p))}</strong><span class="badge ${st.cls}">${st.label}</span></div>
         <h3>${escapeHtml(p.title)}</h3>
         <div class="ap-meta">${escapeHtml([when, p.channel, p.format, p.objective].filter(Boolean).join(" · "))}</div>
-        ${late ? `<p class="ap-note red">A data deste post já passou.</p>` : ""}
+        ${paused ? `<p class="ap-note">Marca em pausa. Para continuar este post, retome a marca em Agentes, Marcas na produção.</p>` : ""}
+        ${late && !paused ? `<p class="ap-note red">A data deste post já passou.</p>` : ""}
         ${p.status === "MATERIAL" ? `<p class="ap-note yellow"><strong>Falta:</strong> ${escapeHtml(p.missingNote || "material")}</p>` : ""}
-        ${p.status === "APROVADO" ? (p.missingNote ? `<p class="ap-note red"><strong>Não foi agendado:</strong> ${escapeHtml(p.missingNote)}</p>` : `<p class="ap-note">Na fila. O agente agenda na próxima rodada.</p>`) : ""}
+        ${p.status === "APROVADO" ? (p.missingNote ? `<p class="ap-note red"><strong>Não foi agendado:</strong> ${escapeHtml(p.missingNote)}</p>` : paused ? "" : `<p class="ap-note">Na fila. O agente agenda na próxima rodada.</p>`) : ""}
         ${p.status === "AJUSTES" && p.adjustmentNote ? `<p class="ap-note red"><strong>Você pediu:</strong> ${escapeHtml(p.adjustmentNote)}</p>` : ""}
         ${reviewNoteHtml(p)}
         ${uploadHtml(p)}
@@ -5408,7 +5425,7 @@ function agentPostHtml(p) {
 function renderAprovar() {
   const mine = DATA.contentPosts.filter(p => p.agentKey && (!contentClientFilter || p.clientId === contentClientFilter)).sort(byPublishDate);
   const block = (title, statuses, empty, only) => {
-    const list = mine.filter(p => statuses.includes(p.status) && (!only || only(p)));
+    const list = mine.filter(p => (!statuses ? postPaused(p) : statuses.includes(p.status) && !postPaused(p)) && (!only || only(p)));
     if (!list.length && !empty) return "";
     return `<div class="section-label">${title} (${list.length})</div>${list.length ? `<div class="ap-grid">${list.map(agentPostHtml).join("")}</div>` : `<p class="ap-empty">${empty}</p>`}`;
   };
@@ -5416,7 +5433,8 @@ function renderAprovar() {
     + block("Falta material", ["MATERIAL"], "")
     + block("Em ajuste ou produção", ["AJUSTES", "PRODUCAO"], "")
     + block("Aprovados, na fila para agendar", ["APROVADO"], "")
-    + block("Agendados", ["AGENDADO"], "", p => !p.publishDate || p.publishDate >= localToday());
+    + block("Agendados", ["AGENDADO"], "", p => !p.publishDate || p.publishDate >= localToday())
+    + block("Em pausa", null, "");
 }
 
 async function changePostStatus(id, status, note) {
@@ -5595,7 +5613,7 @@ function teamNow() {
 }
 function teamArt(t) {
   const ink = "#101218", c = t.color;
-  const screen = t.id === "editor", eyeC = screen ? c : ink, ey = { espiao: 63, social: 60, copywriter: 60, designer: 64, editor: 63, agendador: 62 }[t.id];
+  const screen = t.id === "editor", eyeC = screen ? c : ink, ey = { espiao: 63, social: 60, copywriter: 60, designer: 64, editor: 63, agendador: 62, diretor: 60 }[t.id];
   const body = {
     espiao: `<path d="M36 106C34 66 46 42 70 42s36 24 34 64z" fill="${c}"/><path d="M50 82l20 12 20-12-4 24H54z" fill="#F2F2F0"/><path d="M48 44c0-18 6-28 14-28 4 0 5 3 8 3s4-3 8-3c8 0 14 10 14 28z" fill="#F2F2F0"/><path d="M49 36h42v8H49z" fill="${ink}"/><ellipse cx="70" cy="46" rx="38" ry="7" fill="#F2F2F0"/>`,
     social: `<path d="M70 34V20" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="16" r="6" fill="#F2F2F0"/><circle cx="70" cy="66" r="33" fill="${c}"/>`,
@@ -5603,6 +5621,7 @@ function teamArt(t) {
     designer: `<path d="M38 106C32 70 40 40 70 38s40 30 33 68z" fill="${c}"/><path d="M36 45c0-15 16-24 36-23 19 1 32 9 31 19-1 6-12 5-32 5s-35 5-35-1z" fill="#F2F2F0"/><path d="M71 23l3-9" stroke="#F2F2F0" stroke-width="4" stroke-linecap="round"/>`,
     editor: `<path d="M36 62a34 34 0 0 1 68 0" fill="none" stroke="#F2F2F0" stroke-width="6"/><rect x="38" y="37" width="64" height="69" rx="15" fill="${c}"/><rect x="45" y="45" width="50" height="38" rx="9" fill="${ink}"/><rect x="29" y="54" width="12" height="24" rx="6" fill="#F2F2F0"/><rect x="99" y="54" width="12" height="24" rx="6" fill="#F2F2F0"/>`,
     agendador: `<path d="M34 42a14 14 0 0 1 22-15zM106 42a14 14 0 0 0-22-15z" fill="#F2F2F0"/><path d="M70 30v-9M62 20h16" stroke="#F2F2F0" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="66" r="35" fill="${c}"/><circle cx="70" cy="66" r="27" fill="#F2F2F0"/><path d="M70 42v5M46 66h5M89 66h5" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`,
+    diretor: `<path d="M36 106C34 62 44 34 70 34s36 28 34 72z" fill="${c}"/><path d="M38 50c0-20 14-30 32-30 20 0 33 11 32 28-10 0-18-4-24-10-8 8-24 13-40 12z" fill="#F2F2F0"/><g fill="#F2F2F0" fill-opacity=".55" stroke="${ink}" stroke-width="3"><rect x="48" y="51" width="19" height="17" rx="6"/><rect x="73" y="51" width="19" height="17" rx="6"/></g><path d="M67 58h6" stroke="${ink}" stroke-width="3"/>`,
   }[t.id];
   const prop = {
     espiao: `<path d="M124 88l9 13" stroke="#F2F2F0" stroke-width="5" stroke-linecap="round"/><circle cx="118" cy="79" r="10" fill="#7CC4FF" fill-opacity=".35" stroke="#F2F2F0" stroke-width="4"/>`,
@@ -5611,6 +5630,7 @@ function teamArt(t) {
     designer: `<path d="M116 86l-4-15M121 86V67M126 86l5-14" stroke="#CBD0D8" stroke-width="3" stroke-linecap="round"/><circle cx="111" cy="69" r="4" fill="#C6FF3D"/><circle cx="121" cy="65" r="4" fill="#7CC4FF"/><circle cx="132" cy="70" r="4" fill="#FFC400"/><path d="M111 84h20l-2 18h-16z" fill="#565C69"/>`,
     editor: `<rect x="109" y="84" width="26" height="18" rx="2" fill="#383D49"/><path d="M109 83l24-8 2 6-24 7z" fill="#F2F2F0"/><path d="M115 81l3 5M123 78l3 5" stroke="${ink}" stroke-width="3"/>`,
     agendador: `<path d="M108 88l28-12-9 25-6-9z" fill="#F2F2F0"/><path d="M136 76l-15 16v8l4-5" fill="#A8AFBC"/>`,
+    diretor: `<rect x="110" y="74" width="24" height="28" rx="3" fill="#F2F2F0"/><rect x="117" y="70" width="10" height="7" rx="2" fill="#767D8C"/><path d="M114 84l2 2 4-4M114 94l2 2 4-4" fill="none" stroke="#2E9E5B" stroke-width="2.4"/><path d="M123 85h7M123 95h7" stroke="${ink}" stroke-width="2.4"/>`,
   }[t.id];
   const eyes = t.on
     ? `<g class="ey" fill="${eyeC}"><ellipse cx="60" cy="${ey}" rx="4" ry="5.5"/><ellipse cx="80" cy="${ey}" rx="4" ry="5.5"/></g><path d="M65 ${ey + 10}q5 5 10 0" fill="none" stroke="${eyeC}" stroke-width="2.6" stroke-linecap="round"/>`
@@ -5635,6 +5655,138 @@ function teamHtml(link) {
   </section>`;
 }
 document.addEventListener("click", (e) => { if (DATA && e.target.closest && e.target.closest("[data-go-agents]")) renderView("agentes"); });
+
+// ---------- Pausa por marca ----------
+function brandPaused(id) { const b = id && DATA.agentInfo.brands.find(x => x.id === id); return !!(b && b.pausedAt); }
+function postPaused(p) { return !!p.agentKey && p.status !== "AGENDADO" && p.status !== "PUBLICADO" && brandPaused(p.brand); }
+function pauseHtml() {
+  const brands = DATA.agentInfo.brands;
+  if (!brands.length || !brands.every(b => "pausedAt" in b)) return `<p class="ag-desc">Falta preparar o banco: rode o arquivo "5 - pausa por marca.sql" no Supabase.</p>`;
+  return `<p class="ag-desc">Marca em pausa não ganha posts novos, não manda lembretes e não agenda nada. O que já está agendado no Meta continua agendado.</p>` + brands.map(b => `
+    <div class="followup-row"><div class="grow"><strong>${escapeHtml(b.name)}</strong><div class="next-action">${b.pausedAt ? "Em pausa desde " + shortDate(localDay(new Date(b.pausedAt))) : "Produzindo"}</div></div>
+      ${isAdmin() ? `<button class="${b.pausedAt ? "btn-primary" : "btn-ghost"} btn-sm" data-pause="${escapeHtml(b.id)}" type="button" aria-label="${b.pausedAt ? "Retomar" : "Pausar"} ${escapeHtml(b.name)}">${b.pausedAt ? "Retomar" : "Pausar"}</button>` : ""}</div>`).join("");
+}
+function localDay(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+async function togglePause(button) {
+  const b = DATA.agentInfo.brands.find(x => x.id === button.dataset.pause);
+  if (!b) return;
+  button.disabled = true;
+  const { data, error } = await sb.from("agent_brands").update({ paused_at: b.pausedAt ? null : new Date().toISOString() }).eq("id", b.id).select();
+  if (error || !data || !data.length) { console.warn("Pausa:", error); showToast("Não foi possível salvar. Confira a conexão e tente de novo."); button.disabled = false; return; }
+  const now = DATA.agentInfo.brands.find(x => x.id === b.id);
+  if (now) now.pausedAt = data[0].paused_at;
+  showToast(b.name + (data[0].paused_at ? " em pausa." : " voltou para a produção."));
+  if (currentView === "agentes") renderView("agentes");
+}
+
+// ---------- Diretor: responde sobre a produção com os dados da tela ----------
+let DIR_Q = ""; // pergunta aberta; continua aberta quando a tela se atualiza
+const DIR_QUESTIONS = [
+  ["depende", "O que depende de mim?"], ["saem", "O que sai nos próximos 7 dias?"], ["fizeram", "O que os agentes fizeram?"],
+  ["errado", "Deu algo errado?"], ["quando", "Quando cada um trabalha?"], ["processo", "Como funciona o processo?"]];
+const DIR_STATUS = { PRODUCAO: "em produção", MATERIAL: "falta material", APROVACAO: "espera sua aprovação", AJUSTES: "em ajuste com os agentes", APROVADO: "aprovado, vai ser agendado", AGENDADO: "agendado" };
+function postTime(p) {
+  const m = /^\s*(\d{1,2})\s*(?:[h:]\s*(\d{2})?)?\s*$/i.exec(p.publishTime || "");
+  if (!m || !p.publishDate) return null;
+  const [y, mo, d] = p.publishDate.split("-").map(Number);
+  return new Date(y, mo - 1, d, +m[1], +(m[2] || 0));
+}
+function approveBy(p) {
+  // Última checagem do Tito (de hora em hora, das 9h10 às 20h10) com 1 hora de antecedência.
+  const t = postTime(p); if (!t) return null;
+  const limit = new Date(t.getTime() - 3600000), c = new Date(limit);
+  c.setMinutes(10); if (c > limit) c.setHours(c.getHours() - 1);
+  if (c.getHours() > 20) c.setHours(20);
+  if (c.getHours() < 9) { c.setDate(c.getDate() - 1); c.setHours(20); }
+  return c;
+}
+function dirPosts() { return DATA.contentPosts.filter(p => p.agentKey && DIR_STATUS[p.status] && !postPaused(p)).sort(byPublishDate); }
+function dirWhen(p) { return p.publishDate ? WEEKDAY_SHORT[parseDate(p.publishDate).getDay()] + ", " + shortDate(p.publishDate) + (p.publishTime ? " às " + p.publishTime : "") : "sem data"; }
+function dirPending() { return [...postsToApprove(), ...postsMissingMaterial().filter(p => p.agentKey), ...postsNotScheduled()].sort(byPublishDate); }
+function dirProblems() {
+  const now = new Date(), out = [];
+  dirPosts().forEach(p => {
+    const t = postTime(p), passed = t ? t <= now : p.publishDate && p.publishDate < localToday();
+    if (p.status === "AGENDADO") return;
+    if (passed) out.push([p, "A data já passou e o post não foi agendado."]);
+    else if (p.status === "APROVADO" && p.missingNote) out.push([p, "Não foi agendado: " + p.missingNote]);
+    else if (t && approveBy(p) <= now) out.push([p, "O prazo para aprovar e agendar sozinho já passou."]);
+  });
+  TEAM.filter((t, i) => TEAM.findIndex(x => x.agent === t.agent) === i).forEach(t => {
+    const r = DATA.agentInfo.runs.find(x => x.agentId === t.agent); if (!r) return;
+    const st = runStatus(r), a = DATA.agentInfo.agents.find(x => x.id === t.agent);
+    if (st.cls === "badge-red") out.push([null, `${a ? a.name : t.name}, ${fmtWhen(new Date(r.startedAt))}: ${st.label.toLowerCase()}. ${runStep(r).text}`]);
+  });
+  return out;
+}
+function dirHeadline() {
+  const n = dirPending().length, bad = dirProblems().length, soon = dirPending().filter(p => { const l = approveBy(p); return l && l > new Date() && l - Date.now() < 86400000; }).length;
+  const wait = n ? (n === 1 ? "1 post espera por você." : n + " posts esperam por você.") : "Nada espera por você.";
+  const off = DATA.agentInfo.brands.filter(b => b.pausedAt).map(b => b.name);
+  return { cls: bad ? "badge-red" : soon ? "badge-yellow" : "badge-green", label: bad ? "Precisa de atenção" : soon ? "Prazo apertado" : "Em dia",
+    text: wait + (bad ? ` ${bad === 1 ? "Há 1 problema" : "Há " + bad + " problemas"} para ver.` : soon ? " O prazo mais próximo vence em menos de 24 horas." : "") + (off.length ? " Em pausa: " + off.join(", ").replace(/, ([^,]*)$/, " e $1") + "." : "") };
+}
+function dirRow(p, text) {
+  return `<div class="followup-row"><div class="grow"><button class="text-btn" data-dir-post="${p.id}" type="button">${escapeHtml(postOwner(p))}, ${escapeHtml(dirWhen(p))}: ${escapeHtml(p.title)}</button><div class="next-action">${escapeHtml(text)}</div></div></div>`;
+}
+function dirText(list) { return list.map(([t, x]) => `<div class="followup-row"><div class="grow"><strong>${escapeHtml(t)}</strong><div class="next-action">${escapeHtml(x)}</div></div></div>`).join(""); }
+function dirStep(p) {
+  const l = approveBy(p), by = l ? (l > new Date() ? ` Aprove até ${fmtWhen(l)}.` : " O prazo para agendar sozinho já passou.") : "";
+  if (p.status === "MATERIAL") return p.uploads && p.uploads.length ? "Você já enviou o material; a produção pega na próxima checagem." : (p.missingNote || "Falta material.") + (l && l > new Date() ? ` Precisa estar pronto e aprovado até ${fmtWhen(l)}.` : by);
+  if (p.status === "APROVACAO") return "Espera sua aprovação." + by;
+  if (p.status === "APROVADO" && p.missingNote) return "Não foi agendado: " + p.missingNote;
+  const s = DIR_STATUS[p.status]; return s[0].toUpperCase() + s.slice(1) + "." + (p.status === "AJUSTES" && p.adjustmentNote ? " Você pediu: " + p.adjustmentNote : "");
+}
+function dirAnswer(q) {
+  const today = localToday(), no = (t) => `<p class="ag-desc">${t}</p>`;
+  if (q === "depende") { const l = dirPending(); return l.length ? l.map(p => dirRow(p, dirStep(p))).join("") : no("Nada. Está tudo com a equipe."); }
+  if (q === "saem") {
+    const end = localDay(new Date(Date.now() + 7 * 86400000)), l = dirPosts().filter(p => p.publishDate >= today && p.publishDate <= end);
+    return (l.length ? l.map(p => dirRow(p, dirStep(p))).join("") : no("Nenhum post na linha para os próximos 7 dias.")) + no("Aqui estão os posts que a produção já começou. Os demais temas do mês entram quando chega a vez deles, até 7 dias antes.");
+  }
+  if (q === "fizeram") {
+    const on = teamNow().filter(t => t.on), since = Date.now() - 2 * 86400000, ids = TEAM.map(t => t.agent);
+    const l = DATA.agentInfo.runs.filter(r => ids.includes(r.agentId) && !isRunning(r) && new Date(r.startedAt) > since).slice(0, 8);
+    const name = (r) => (DATA.agentInfo.agents.find(a => a.id === r.agentId) || {}).name || r.agentId;
+    return dirText(on.map(t => [t.name + ", trabalhando agora", t.text])) + (l.length ? dirText(l.map(r => [`${fmtWhen(new Date(r.startedAt))}, ${name(r)}`, runStatus(r).label + ". " + runStep(r).text])) : on.length ? "" : no("Nenhum trabalho registrado nos últimos 2 dias."));
+  }
+  if (q === "errado") { const l = dirProblems(); return l.length ? l.map(([p, t]) => p ? dirRow(p, t) : dirText([["Agente", t]])).join("") : no("Não. Nenhum post atrasado e nenhum agente com erro na última execução."); }
+  if (q === "quando") return dirText(teamNow().map(t => [`${t.name}, ${t.job.toLowerCase()}`, ((DATA.agentInfo.agents.find(a => a.id === t.agent) || {}).scheduleLabel || "") + ". " + (t.on ? "Trabalhando agora." : t.text + ".")])) + no("Os agentes trabalham com o computador ligado e o aplicativo do Claude aberto.");
+  if (q === "processo") return dirText([
+    ["1. Malu planeja o mês", "No dia 1º, com a estratégia de cada marca. A Íris mostra toda semana o que funciona nos concorrentes."],
+    ["2. A produção monta os posts", "Nos dias úteis, Caio escreve e Nina faz a arte ou Theo monta o vídeo dos 7 dias seguintes."],
+    ["3. Faltou foto ou gravação", "O post pede o material a você, com o prompt pronto quando é imagem. Envie pelo próprio post."],
+    ["4. Você aprova", "Em Conteúdo, Aprovar. Se pedir ajuste, a equipe refaz e devolve."],
+    ["5. Tito agenda", "Na checagem seguinte, no Instagram e no Facebook, com pelo menos 1 hora de antecedência."]]);
+  const b = DATA.agentInfo.brands.find(x => "m:" + x.id === q); if (!b) return "";
+  const l = DATA.contentPosts.filter(p => p.agentKey && p.brand === b.id && DIR_STATUS[p.status] && (p.status !== "AGENDADO" || p.publishDate >= today)).sort(byPublishDate);
+  return (b.pausedAt ? no("Em pausa desde " + shortDate(localDay(new Date(b.pausedAt))) + ". Para retomar, use Marcas na produção, nesta página.") : "")
+    + (l.length ? l.map(p => dirRow(p, postPaused(p) ? "Em pausa." : dirStep(p))).join("") : no("Nenhum post na linha agora."));
+}
+function directorHtml(compact) {
+  if (!DATA.agentInfo || DATA.agentInfo.state !== "ready" || !canView("agentes")) return "";
+  const h = dirHeadline(), brands = DATA.agentInfo.brands.map(b => ["m:" + b.id, b.name]);
+  const chip = ([id, t]) => `<button class="filter-chip ${DIR_Q === id ? "active" : ""}" data-dir-q="${escapeHtml(id)}" aria-pressed="${DIR_Q === id}" type="button">${escapeHtml(t)}</button>`;
+  const title = (DIR_QUESTIONS.concat(brands).find(x => x[0] === DIR_Q) || [])[1];
+  return `<section class="panel dir" aria-label="Diretor">
+    <div class="dir-top"><div class="dir-art tm-one on" style="--c:#FF9A3D">${teamArt({ id: "diretor", color: "#FF9A3D", on: true })}</div>
+      <div class="dir-say"><div class="dir-name"><strong>Diretor</strong><span class="badge ${h.cls}">${h.label}</span></div><p>${escapeHtml(h.text)}</p>
+      ${compact ? `<button class="btn-ghost btn-sm" data-go-agents type="button">Perguntar ao diretor</button>` : ""}</div></div>
+    ${compact ? "" : `<div class="dir-chips">${DIR_QUESTIONS.map(chip).join("")}</div><div class="dir-chips"><span>Como está:</span>${brands.map(chip).join("")}</div>
+    <div class="dir-answer" aria-live="polite">${title ? `<strong class="dir-q">${escapeHtml(title)}</strong>${dirAnswer(DIR_Q)}` : ""}</div>`}
+  </section>`;
+}
+document.addEventListener("click", (e) => {
+  if (!DATA || !e.target.closest) return;
+  const q = e.target.closest("[data-dir-q]"), post = e.target.closest("[data-dir-post]"), pause = e.target.closest("[data-pause]");
+  if (pause) togglePause(pause);
+  if (post) openAgentPost(DATA.contentPosts.find(p => p.id === post.dataset.dirPost));
+  if (!q) return;
+  const id = q.dataset.dirQ; DIR_Q = DIR_Q === id ? "" : id;
+  const tmp = document.createElement("div"); tmp.innerHTML = directorHtml(false);
+  q.closest(".dir").replaceWith(tmp.firstElementChild);
+  const back = [...document.querySelectorAll("[data-dir-q]")].find(x => x.dataset.dirQ === id); if (back) back.focus();
+});
 
 // ---------- Concorrentes que a espiã vigia ----------
 const RIVALS_MAX = 5;
@@ -5717,7 +5869,7 @@ function renderAgentes() {
   const approve = postsToApprove(); const missing = postsMissingMaterial();
   const kpi = (label, value, iconKey, go) => `<button class="panel kpi-card ag-kpi" type="button" ${go ? "data-go-approve" : "disabled"}><div class="kpi-top"><span class="kpi-label">${label}</span><span class="kpi-icon">${icon(iconKey, 14)}</span></div><div class="kpi-value">${value}</div></button>`;
 
-  return head + teamHtml(false) + `
+  return head + directorHtml(false) + teamHtml(false) + `
     <div class="kpi-grid">
       ${kpi("Posts para aprovar", approve.length, "check-circle", true)}
       ${kpi("Posts com material faltando", missing.length, "alert-triangle", true)}
@@ -5725,6 +5877,9 @@ function renderAgentes() {
     </div>
     ${missing.length ? `<div class="section-label">Esperando material</div><div class="panel followup-panel">${missing.map(p => `
       <div class="followup-row"><div class="grow"><button class="text-btn" data-open-agent-post="${p.id}" type="button">${escapeHtml(postOwner(p))}, ${shortDate(p.publishDate)}: ${escapeHtml(p.title)}</button><div class="next-action">${escapeHtml(p.missingNote || "")}</div></div></div>`).join("")}</div>` : ""}
+
+    <div class="section-label">Marcas na produção</div>
+    <div class="panel followup-panel">${pauseHtml()}</div>
 
     <div class="section-label">Avisos no celular</div>
     <div class="panel followup-panel" id="push-box"><p class="ag-desc">Verificando...</p></div>
