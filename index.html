@@ -435,6 +435,15 @@
   .ap-prompt-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; }
   .ap-prompt-top button { flex: none; min-height: 36px; padding: 6px 14px; }
   .ap-prompt p { margin: 6px 0 0; max-height: 132px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; color: var(--text-200); white-space: pre-line; overflow-wrap: anywhere; user-select: all; }
+  .ap-up { margin-top: 12px; }
+  .ap-up > button { width: 100%; min-height: 44px; margin-top: 10px; }
+  .ap-up-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .ap-up-list li { position: relative; width: 84px; height: 84px; border-radius: 6px; overflow: hidden; background: var(--bg-800); border: 1px solid var(--bg-700); }
+  .ap-up-list a, .ap-up-video { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 12px; color: var(--text-200); }
+  .ap-up-list img { width: 100%; height: 100%; object-fit: cover; }
+  .ap-up-list .ap-media-empty { min-height: 0; padding: 4px; font-size: 10px; }
+  .ap-up-list button { position: absolute; top: 0; right: 0; width: 36px; height: 36px; border: 0; border-radius: 0 0 0 8px; background: rgba(0,0,0,.72); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+  .ap-up .error-msg:not(:empty) { display: block; margin-top: 8px; }
   .ap-caption { margin-top: 10px; font-size: 13px; }
   .ap-caption summary { cursor: pointer; color: var(--text-300); font-size: 12.5px; padding: 4px 0; }
   .ap-caption > div { color: var(--text-200); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
@@ -5205,7 +5214,7 @@ function postOwner(p) {
 }
 const byPublishDate = (a, b) => (a.publishDate || "9").localeCompare(b.publishDate || "9");
 function postsToApprove() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVACAO").sort(byPublishDate); }
-function postsMissingMaterial() { return DATA.contentPosts.filter(p => p.status === "MATERIAL").sort(byPublishDate); }
+function postsMissingMaterial() { return DATA.contentPosts.filter(p => p.status === "MATERIAL" && !(p.uploads && p.uploads.length)).sort(byPublishDate); }
 function postsNotScheduled() { return DATA.contentPosts.filter(p => p.agentKey && p.status === "APROVADO" && p.missingNote).sort(byPublishDate); }
 function shortDate(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "sem data"; }
 
@@ -5242,6 +5251,111 @@ async function hydrateMedia(root) {
     else { n.href = hit.url; n.querySelector("img").src = hit.url; }
   });
 }
+
+// ---------- Envio de material pelo gestor ----------
+const UPLOAD_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov" };
+const UPLOAD_MAX = 10, UPLOAD_MB = 50;
+const UPLOAD_STATE = new Map(); // post -> { busy, error }
+function uploadHtml(p) {
+  if (p.status !== "MATERIAL" || !p.agentKey || !isAdmin() || !Array.isArray(p.uploads)) return "";
+  const st = UPLOAD_STATE.get(p.id) || {};
+  const list = p.uploads;
+  const reels = p.format === "Reels";
+  const what = list.length ? "Enviar mais" : reels ? "Enviar vídeo ou imagem" : "Enviar imagem";
+  return `<div class="ap-up" data-ap-up="${p.id}">
+    ${list.length ? `<ul class="ap-up-list">${list.map((m, i) => `<li>${m.type === "video" ? `<span class="ap-up-video">Vídeo</span>` : `<a target="_blank" rel="noopener" data-media-path="${escapeHtml(m.path)}"><img alt="Imagem enviada ${i + 1}" /></a>`}<button type="button" data-ap-unsend="${escapeHtml(m.path)}" aria-label="Tirar arquivo ${i + 1}" ${st.busy ? "disabled" : ""}>×</button></li>`).join("")}</ul>
+    <p class="ap-note"><strong>${list.length === 1 ? "Arquivo recebido." : list.length + " arquivos recebidos."}</strong> A produção pega na próxima checagem, de hora em hora, das 9h às 19h, com o computador ligado.</p>` : ""}
+    ${list.length < UPLOAD_MAX ? `<button class="${list.length ? "btn-ghost" : "btn-primary"}" type="button" data-ap-send ${st.busy ? "disabled" : ""}>${st.busy ? escapeHtml(st.busy) : what}</button>` : ""}
+    <p class="error-msg" role="alert">${escapeHtml(st.error || "")}</p>
+  </div>`;
+}
+function refreshUploadBox(id) {
+  const p = DATA && DATA.contentPosts.find(x => x.id === id);
+  document.querySelectorAll("[data-ap-up]").forEach(box => {
+    if (box.dataset.apUp !== id) return;
+    const tmp = document.createElement("div"); tmp.innerHTML = p ? uploadHtml(p) : "";
+    if (tmp.firstElementChild) { const fresh = tmp.firstElementChild; box.replaceWith(fresh); hydrateMedia(fresh); } else box.remove();
+  });
+}
+async function saveUploads(id, change) {
+  // Lê o post do banco antes de gravar; se alguém mexeu no meio, lê de novo.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const now = await sb.from("content_posts").select("*").eq("id", id).maybeSingle();
+    if (now.error) throw now.error;
+    if (!now.data || now.data.status !== "MATERIAL") throw Object.assign(new Error("status"), { userMsg: "Este post não espera mais material. Atualize a página." });
+    const list = change(now.data.uploads || []);
+    if (list.length > UPLOAD_MAX) throw Object.assign(new Error("limite"), { userMsg: "São no máximo " + UPLOAD_MAX + " arquivos por post." });
+    const { data, error } = await sb.from("content_posts").update({ uploads: list }).eq("id", id).eq("updated_at", now.data.updated_at).select();
+    if (error) throw error;
+    if (data && data.length) {
+      // Atualiza também a cópia usada para salvar, senão a próxima edição acusaria conflito.
+      const row = rowFromDb(data[0]);
+      [DATA.contentPosts, LAST_SYNCED.contentPosts].forEach(l => l.forEach(p => { if (p.id === id) Object.assign(p, { uploads: clone(row.uploads), updatedAt: row.updatedAt }); }));
+      return;
+    }
+  }
+  throw new Error("o post mudou várias vezes seguidas");
+}
+function uploadError(e) {
+  console.warn("Material:", (e && e.message) || e);
+  return (e && e.userMsg) || "Não foi possível enviar. Confira a conexão e tente de novo.";
+}
+function pickUpload(id) {
+  const p = DATA.contentPosts.find(x => x.id === id);
+  if (!p) return;
+  const input = document.createElement("input");
+  input.type = "file"; input.multiple = true; input.hidden = true;
+  input.accept = (p.format === "Reels" ? Object.keys(UPLOAD_TYPES) : Object.keys(UPLOAD_TYPES).filter(t => t.startsWith("image/"))).join(",");
+  input.addEventListener("change", () => { const files = [...input.files]; input.remove(); if (files.length) sendUploads(p, files); });
+  input.addEventListener("cancel", () => input.remove());
+  document.body.appendChild(input);
+  input.click();
+}
+async function sendUploads(p, files) {
+  const id = p.id, allowed = (f) => UPLOAD_TYPES[f.type] && (p.format === "Reels" || f.type.startsWith("image/"));
+  const fail = (msg) => { UPLOAD_STATE.set(id, { error: msg }); refreshUploadBox(id); };
+  if (UPLOAD_STATE.get(id) && UPLOAD_STATE.get(id).busy) return;
+  const bad = files.find(f => !allowed(f));
+  if (bad) return fail(`"${bad.name}" não serve aqui. Use ${p.format === "Reels" ? "vídeo MP4 ou MOV, ou " : ""}imagem JPG, PNG ou WEBP.`);
+  const big = files.find(f => f.size > UPLOAD_MB * 1024 * 1024);
+  if (big) return fail(`"${big.name}" passa de ${UPLOAD_MB} MB. Coloque o arquivo na pasta do post, no computador.`);
+  if (files.length + (p.uploads || []).length > UPLOAD_MAX) return fail("São no máximo " + UPLOAD_MAX + " arquivos por post.");
+  const store = sb.storage.from(MEDIA_BUCKET), stamp = Date.now(), sent = [];
+  let error = "";
+  try {
+    for (const [i, f] of files.entries()) {
+      UPLOAD_STATE.set(id, { busy: files.length > 1 ? `Enviando ${i + 1} de ${files.length}...` : "Enviando..." }); refreshUploadBox(id);
+      const path = `material/${p.agentKey}/${stamp}-${i + 1}.${UPLOAD_TYPES[f.type]}`;
+      const res = await store.upload(path, f, { contentType: f.type, upsert: false });
+      if (res.error) throw res.error;
+      sent.push({ path, type: f.type.startsWith("video/") ? "video" : "image" });
+    }
+    await saveUploads(id, list => [...list, ...sent]);
+    showToast(sent.length === 1 ? "Arquivo enviado para a produção." : sent.length + " arquivos enviados para a produção.");
+  } catch (e) {
+    error = uploadError(e);
+    if (sent.length) store.remove(sent.map(m => m.path)).catch(() => {});
+  }
+  UPLOAD_STATE.set(id, { error }); refreshUploadBox(id);
+}
+async function removeUpload(id, path) {
+  UPLOAD_STATE.set(id, { busy: "Tirando..." }); refreshUploadBox(id);
+  let error = "";
+  try {
+    await saveUploads(id, list => list.filter(m => m.path !== path));
+    sb.storage.from(MEDIA_BUCKET).remove([path]).catch(() => {});
+    showToast("Arquivo retirado.");
+  } catch (e) { error = (e && e.userMsg) || "Não foi possível tirar o arquivo. Tente de novo."; }
+  UPLOAD_STATE.set(id, { error }); refreshUploadBox(id);
+}
+document.addEventListener("click", (e) => {
+  const box = e.target.closest && e.target.closest("[data-ap-up]");
+  if (!box || !DATA) return;
+  const del = e.target.closest("[data-ap-unsend]");
+  if (del) removeUpload(box.dataset.apUp, del.dataset.apUnsend);
+  else if (e.target.closest("[data-ap-send]")) pickUpload(box.dataset.apUp);
+});
+window.addEventListener("beforeunload", (e) => { if ([...UPLOAD_STATE.values()].some(s => s.busy)) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---------- Cartao do post ----------
 // O aviso do post pode trazer prompts de imagem: cada um começa em "PROMPT DA IMAGEM:" e vira uma caixa com botão Copiar.
@@ -5283,6 +5397,7 @@ function agentPostHtml(p) {
         ${p.status === "APROVADO" ? (p.missingNote ? `<p class="ap-note red"><strong>Não foi agendado:</strong> ${escapeHtml(p.missingNote)}</p>` : `<p class="ap-note">Na fila. O agente agenda na próxima rodada.</p>`) : ""}
         ${p.status === "AJUSTES" && p.adjustmentNote ? `<p class="ap-note red"><strong>Você pediu:</strong> ${escapeHtml(p.adjustmentNote)}</p>` : ""}
         ${reviewNoteHtml(p)}
+        ${uploadHtml(p)}
         ${p.strategy ? `<p class="ap-strategy">${escapeHtml(p.strategy)}</p>` : ""}
         ${p.caption ? `<details class="ap-caption" ${p.status === "APROVACAO" ? "open" : ""}><summary>Legenda</summary><div>${escapeHtml(p.caption)}</div></details>` : ""}
         <div class="ap-actions">${actions}${canEdit ? `<button class="auth-link ap-edit" data-ap-edit="${p.id}" type="button">Editar textos</button>` : ""}</div>
