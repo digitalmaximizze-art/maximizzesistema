@@ -5857,6 +5857,7 @@ function ceoData() {
     ...lateProjects.map(p => ({ t: "Projeto atrasado: " + p.name, x: `${client(p.clientId)}, ${person(p.responsibleId)}, prazo ${day(p.deadline)}.`, v: "projetos", k: p.deadline })),
     ...overdue.map(p => ({ t: "Mensalidade em atraso: " + client(p.clientId), x: `${fmtBRL(openValue(p))}, venceu em ${day(p.dueDate)}.`, v: "mensalidades", k: p.dueDate || "0" })),
     ...ending.map(c => ({ t: client(c.clientId), x: endText(c)[0].toUpperCase() + endText(c).slice(1) + ", sem renovação automática.", v: "contratos", k: c.endDate })),
+    ...DATA.payments.filter(p => (p.status === "PENDENTE" || p.status === "PARCIAL") && p.dueDate && p.dueDate >= today && p.dueDate <= in7).map(p => ({ t: "Mensalidade a receber: " + client(p.clientId), x: `${fmtBRL(openValue(p))}, vence em ${day(p.dueDate)}.`, v: "mensalidades", k: p.dueDate })),
     ...openTasks.filter(t => t.deadline && t.deadline >= today && t.deadline <= in7).map(t => ({ ...taskItem(t), t: "Vence em até 7 dias: " + t.title, k: t.deadline })),
     ...openProjects.filter(p => p.deadline && p.deadline >= today && p.deadline <= in7).map(p => ({ t: "Projeto vence em até 7 dias: " + p.name, x: `${client(p.clientId)}, prazo ${day(p.deadline)}.`, v: "projetos", k: p.deadline })),
   ].sort((a, b) => a.k.localeCompare(b.k));
